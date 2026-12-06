@@ -1,6 +1,6 @@
 [package]
 name = "memorall-desktop"
-version = "0.5.54"
+version = "0.5.60"
 description = "Memorall desktop supervisor"
 edition = "2021"
 

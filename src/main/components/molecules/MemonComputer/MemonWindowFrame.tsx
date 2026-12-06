@@ -1,10 +1,16 @@
 import {
+	Activity,
+	AppWindow,
 	BookOpenText,
+	Braces,
 	CalendarClock,
 	Clapperboard,
+	Container,
 	Eye,
+	FileCode2,
 	FileText,
 	FolderOpen,
+	Gamepad2,
 	Globe,
 	LayoutDashboard,
 	ListChecks,
@@ -20,6 +26,7 @@ import {
 	Sparkles,
 	SquareFunction,
 	SquareTerminal,
+	Store,
 	WandSparkles,
 	X,
 } from "lucide-react";
@@ -29,16 +36,34 @@ import { cn } from "@/lib/utils";
 import { platform } from "@/platform/current";
 import type { MemonWindowApp } from "@/services/memon/constants";
 import type { MemonWindowState } from "@/services/memon/types";
+import { linuxAppValues } from "@/services/sandbox-container/linux-apps";
 
 export const MEMON_APP_ICONS: Record<
 	MemonWindowApp,
 	React.ComponentType<{ size?: number; className?: string }>
 > = {
+	...linuxAppValues({
+		x11: AppWindow,
+		terminal: SquareTerminal,
+		framebuffer: Gamepad2,
+		service: Container,
+	}),
 	browser: Globe,
 	files: FolderOpen,
 	editor: FileText,
 	viewer: Eye,
 	terminal: SquareTerminal,
+	dillo: Globe,
+	appStore: Store,
+	firefox: Globe,
+	chromium: Globe,
+	ladybird: Globe,
+	docker: Container,
+	claudeCode: SquareTerminal,
+	htop: Activity,
+	node: FileCode2,
+	python: Braces,
+	glimmer: Gamepad2,
 	tasks: ListChecks,
 	scheduler: CalendarClock,
 	studio: Sparkles,
@@ -57,11 +82,28 @@ export const MEMON_APP_ICONS: Record<
 
 /** Each app's tile color, shared by window title bars, the dock and the launcher. */
 export const MEMON_APP_TINTS: Record<MemonWindowApp, string> = {
+	...linuxAppValues({
+		x11: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300",
+		terminal: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+		framebuffer: "bg-purple-500/15 text-purple-700 dark:text-purple-300",
+		service: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+	}),
 	browser: "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300",
 	files: "bg-teal-500/15 text-teal-700 dark:text-teal-300",
 	editor: "bg-slate-500/15 text-slate-700 dark:text-slate-300",
 	viewer: "bg-slate-500/15 text-slate-700 dark:text-slate-300",
 	terminal: "bg-zinc-500/20 text-zinc-800 dark:text-zinc-200",
+	dillo: "bg-teal-500/15 text-teal-700 dark:text-teal-300",
+	appStore: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300",
+	firefox: "bg-orange-500/15 text-orange-700 dark:text-orange-300",
+	chromium: "bg-blue-500/15 text-blue-700 dark:text-blue-300",
+	ladybird: "bg-red-500/15 text-red-700 dark:text-red-300",
+	docker: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+	claudeCode: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+	htop: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+	node: "bg-green-500/15 text-green-700 dark:text-green-300",
+	python: "bg-yellow-500/15 text-yellow-700 dark:text-yellow-300",
+	glimmer: "bg-purple-500/15 text-purple-700 dark:text-purple-300",
 	tasks: "bg-yellow-500/15 text-yellow-700 dark:text-yellow-300",
 	scheduler: "bg-violet-500/15 text-violet-700 dark:text-violet-300",
 	studio: "bg-pink-500/15 text-pink-700 dark:text-pink-300",

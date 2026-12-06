@@ -67,7 +67,7 @@ moment to drive the computer yourself; the agent waits until you hand it back.
 | --- | --- | --- |
 | 🌐 Browser | Opens real tabs and reads each page as an outline with a ref on every control; clicks, types, selects, toggles, hovers, scrolls and goes back. Servers started in the Terminal open embedded. | `memon_open`, `memon_act` |
 | 📁 Files, Editor, Viewer | Works in its own home, `/agents/<agent name>`: moves, copies, downloads and zips files; edits text in the Editor; reads PDFs, spreadsheets, slides, images and media in the Viewer. | `memon_open`, `memon_act` |
-| 💻 Terminal | A shell with `node`, `npm`, `py` (Pyodide), `git`, `curl`, `ffmpeg` and `magick`, in tabs, with long-running servers. | `memon_run` |
+| 💻 Terminal | A Linux shell with `node`, `npm`, `py`, `git`, `curl`, `ffmpeg` and `magick`, in tabs, with long-running servers. | `memon_run` |
 | ✅ Tasks | A checklist shared with you, kept in a `.tasks` file. Tasks the agent proposes wait for your approval. | `memon_tasks` |
 | 📊 Visualize | Interactive OpenUI visuals, saved as `.openui` files you can reopen and edit. | `memon_visualize` |
 | ⏰ Scheduler | The agent's own recurring runs. | `memon_schedule` |
@@ -98,8 +98,10 @@ reads the whole screen and `memon_window` arranges the windows.
   while you are using it.
 
 Turn it on in **Agents → MemonOS Bot**, or choose MemonOS Bot in the agent
-wizard. The Browser app needs the extension or the desktop app; the static web
-app has every other app.
+wizard. The built-in Browser app previews guest-local sites. The extension and
+desktop app can also open real browser tabs. The Web app and browser extension
+include the Linux App Store with programming languages and desktop tools.
+See the [MemonOS Linux guide](./e2e/web/README.md#unkernel-sandbox).
 
 How it works and how to add your own app:
 [MemonOS architecture](#memonos-architecture) ·
@@ -764,6 +766,10 @@ yarn build:web
 yarn serve:web
 # http://127.0.0.1:4173/memorall/studio/
 ```
+
+The Web and extension builds include the Unkernel sandbox and Linux App Store
+by default. See the [Linux guide](./e2e/web/README.md#unkernel-sandbox)
+for browser requirements, installation, and guest-local previews.
 
 Run the native desktop application on the current host:
 

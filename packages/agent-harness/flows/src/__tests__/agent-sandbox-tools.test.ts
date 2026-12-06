@@ -334,6 +334,30 @@ describe("agent sandbox tools", () => {
 });
 
 describe("sandbox tool profiles", () => {
+	it("exposes shell commands and HTTP requests for the Web Linux sandbox", () => {
+		const tools = getSandboxToolsForProfile("web_app", [
+			"runtime.command",
+			"process.background",
+			"process.stdin",
+			"preview.request",
+		]);
+		expect(tools).toEqual([
+			"sandbox_inspect",
+			"sandbox_run",
+			"sandbox_process",
+			"sandbox_preview",
+		]);
+		const prompt = buildBrowserSandboxPrompt(
+			tools,
+			undefined,
+			[],
+			[],
+			"unkernel",
+		);
+		expect(prompt).toContain("sandbox_run with operation command");
+		expect(prompt).toContain("sandbox_preview with operation request");
+		expect(prompt).not.toMatch(/AlmostNode|REPL|server lifecycle/);
+	});
 	it("keeps native execution and previews available without optional REPL or render capabilities", () => {
 		expect(
 			getSandboxToolsForProfile("web_app", [

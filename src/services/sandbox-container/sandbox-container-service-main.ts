@@ -66,6 +66,7 @@ import type {
 } from "./types";
 import { DEFAULT_WORKSPACE_SYNC_LIMITS, WorkspaceSync } from "./workspace-sync";
 import { desktopSandboxController } from "./desktop-sandbox-controller";
+import { renderLinuxPreview } from "./render-linux-preview";
 
 interface PendingRequest {
 	timeoutId: number;
@@ -105,6 +106,11 @@ const PASSIVE_NATIVE_OPERATIONS = new Set<SandboxOperation>([
 	"runtime.listenCommand",
 	"runtime.listCommands",
 	"runtime.stopCommand",
+	"linuxDisplay.frame",
+	"linuxDisplay.input",
+	"linuxApps.installProgress",
+	"linuxApps.close",
+	"linuxApps.resizeTerminal",
 	"server.list",
 	"server.stop",
 ]);
@@ -195,6 +201,10 @@ export class SandboxContainerServiceMain implements ISandboxContainerService {
 	private swKeepaliveTimer: ReturnType<typeof setInterval> | null = null;
 	private vmSyncTimer: ReturnType<typeof setInterval> | null = null;
 
+	private get runtime() {
+		return platform.sandboxRuntime ?? platform.browserSandboxRuntime;
+	}
+
 	private constructor(options: SandboxContainerInitOptions = {}) {
 		this.options = {
 			frameUrl: options.frameUrl ?? DEFAULT_FRAME_URL,
@@ -233,17 +243,25 @@ export class SandboxContainerServiceMain implements ISandboxContainerService {
 						pack.buffer,
 					]),
 			},
-			platform.sandboxRuntime
+			this.runtime
 				? {
 						...DEFAULT_WORKSPACE_SYNC_LIMITS,
 						batchBytes: 1024 * 1024,
 						batchOps: 64,
+						...(platform.browserSandboxRuntime && {
+							maxFillBytes: 64 * 1024 * 1024,
+							maxRestoreBytes: 64 * 1024 * 1024,
+						}),
 					}
 				: DEFAULT_WORKSPACE_SYNC_LIMITS,
 			// node_modules and ignored caches outlive the sandbox here: in OPFS,
 			// or for this session where it is missing.
 			new LocalTreeCache(
-				createOpfsLocalTreeStore() ?? createMemoryLocalTreeStore(),
+				createOpfsLocalTreeStore(
+					platform.browserSandboxRuntime
+						? "sandbox-local-trees-unkernel"
+						: undefined,
+				) ?? createMemoryLocalTreeStore(),
 			),
 		);
 	}
@@ -261,8 +279,7 @@ export class SandboxContainerServiceMain implements ISandboxContainerService {
 
 	isReady(): boolean {
 		return (
-			this.initialized &&
-			(platform.sandboxRuntime !== undefined || this.iframe !== null)
+			this.initialized && (this.runtime !== undefined || this.iframe !== null)
 		);
 	}
 
@@ -312,9 +329,13 @@ export class SandboxContainerServiceMain implements ISandboxContainerService {
 	}
 
 	private async initializeInternal(): Promise<void> {
-		if (platform.sandboxRuntime) {
-			await platform.sandboxRuntime.request("health", undefined, 180_000);
-			if (desktopSandboxController(platform.sandboxRuntime).isStoppedByUser())
+		const runtime = this.runtime;
+		if (runtime) {
+			await runtime.request("health", undefined, 180_000);
+			if (
+				platform.sandboxRuntime &&
+				desktopSandboxController(platform.sandboxRuntime).isStoppedByUser()
+			)
 				throw new Error("Sandbox startup was cancelled.");
 			this.initialized = true;
 			this.initializedAt = Date.now();
@@ -747,22 +768,23 @@ export class SandboxContainerServiceMain implements ISandboxContainerService {
 		timeoutMs: number = this.options.requestTimeoutMs,
 		transfer: Transferable[] = [],
 	): Promise<SandboxOperationResultMap[T]> {
-		if (platform.sandboxRuntime && PASSIVE_NATIVE_OPERATIONS.has(operation)) {
+		const runtime = this.runtime;
+		if (runtime && PASSIVE_NATIVE_OPERATIONS.has(operation)) {
 			// A late poll must not call initialize(), whose health request boots
 			// the VM. Shutdown can still flush an already initialized runtime.
 			if (!this.initialized)
 				throw new Error(
 					"Sandbox is stopped. Start it from Runtime or computer settings.",
 				);
-			return platform.sandboxRuntime.request<SandboxOperationResultMap[T]>(
+			return runtime.request<SandboxOperationResultMap[T]>(
 				operation,
 				payload,
 				timeoutMs,
 			);
 		}
 		await this.initialize();
-		if (platform.sandboxRuntime) {
-			return platform.sandboxRuntime.request<SandboxOperationResultMap[T]>(
+		if (runtime) {
+			return runtime.request<SandboxOperationResultMap[T]>(
 				operation,
 				payload,
 				timeoutMs,
@@ -836,7 +858,7 @@ export class SandboxContainerServiceMain implements ISandboxContainerService {
 			clearInterval(this.vmSyncTimer);
 			this.vmSyncTimer = null;
 		}
-		if (platform.sandboxRuntime && this.initialized)
+		if (this.runtime && this.initialized)
 			await this.workspaceSync
 				.flush()
 				.catch((error) =>
@@ -848,7 +870,7 @@ export class SandboxContainerServiceMain implements ISandboxContainerService {
 		}
 		this.pending.clear();
 		this.workspaceSync.dispose();
-		if (platform.sandboxRuntime) await platform.sandboxRuntime.stop();
+		await this.runtime?.stop();
 		if (this.swKeepaliveTimer !== null) {
 			clearInterval(this.swKeepaliveTimer);
 			this.swKeepaliveTimer = null;
@@ -906,6 +928,15 @@ export class SandboxContainerServiceMain implements ISandboxContainerService {
 		return this.request("health", undefined);
 	}
 
+	async openLinuxApp(request: SandboxOperationPayloadMap["linuxApps.open"]) {
+		await this.initialize();
+		const cwd = this.toWorkspaceCanonicalPath(
+			this.normalizeVirtualPath(request.cwd),
+		);
+		await this.workspaceSync.ready(cwd === "/" ? [] : [cwd]);
+		return this.request("linuxApps.open", { ...request, cwd }, 720_000);
+	}
+
 	async runFile(request: SandboxRunFileRequest): Promise<SandboxRunFileResult> {
 		return this.executeWithLazyDocumentsSupport("runtime.runFile", {
 			...request,
@@ -916,7 +947,7 @@ export class SandboxContainerServiceMain implements ISandboxContainerService {
 	async executeCommand(
 		request: SandboxExecuteCommandRequest,
 	): Promise<SandboxCommandResult> {
-		if (!platform.sandboxRuntime && usesHostCommand(request.command)) {
+		if (!this.runtime && usesHostCommand(request.command)) {
 			// Host commands (git, py, curl, ffmpeg, magick) read the host's
 			// files: the sandbox's changes first, and every other context's, so
 			// they read the latest.
@@ -1326,7 +1357,11 @@ export class SandboxContainerServiceMain implements ISandboxContainerService {
 		const result = await this.request(
 			"npm.install",
 			request,
-			platform.sandboxRuntime ? 660_000 : this.options.requestTimeoutMs,
+			platform.sandboxRuntime
+				? 660_000
+				: platform.browserSandboxRuntime
+					? 120_000
+					: this.options.requestTimeoutMs,
 		);
 		await this.workspaceSync.flush();
 		return result;
@@ -1339,7 +1374,11 @@ export class SandboxContainerServiceMain implements ISandboxContainerService {
 		const result = await this.request(
 			"npm.installFromPackageJson",
 			request,
-			platform.sandboxRuntime ? 660_000 : this.options.requestTimeoutMs,
+			platform.sandboxRuntime
+				? 660_000
+				: platform.browserSandboxRuntime
+					? 120_000
+					: this.options.requestTimeoutMs,
 		);
 		await this.workspaceSync.flush();
 		return result;
@@ -1491,7 +1530,17 @@ export class SandboxContainerServiceMain implements ISandboxContainerService {
 	async requestServer(
 		request: SandboxServerRequest,
 	): Promise<SandboxServerRequestResult> {
-		if (platform.sandboxRuntime)
+		if (platform.browserSandboxRuntime && request.useIframe) {
+			if (request.method && request.method !== "GET")
+				throw new Error("Rendering a Linux preview requires a GET request.");
+			const { url } = await this.getServerRenderUrl(request);
+			const preview = await platform.browserSandboxRuntime.request<{
+				html: string;
+				status: number;
+			}>("preview.document", request, request.timeoutMs ?? 30_000);
+			return renderLinuxPreview(request, url, preview);
+		}
+		if (this.runtime)
 			return this.request(
 				"server.request",
 				request,
@@ -1650,8 +1699,7 @@ export class SandboxContainerServiceMain implements ISandboxContainerService {
 	async getServerRenderUrl(
 		request: SandboxServerRenderUrlRequest,
 	): Promise<SandboxServerRenderUrlResult> {
-		if (platform.sandboxRuntime)
-			return this.request("server.renderUrl", request);
+		if (this.runtime) return this.request("server.renderUrl", request);
 		const serviceWorker = navigator.serviceWorker;
 		const sw = serviceWorker
 			? (this.swInstance ??
@@ -1671,12 +1719,14 @@ export class SandboxContainerServiceMain implements ISandboxContainerService {
 	}
 
 	async getSnapshot(): Promise<{ snapshot: unknown }> {
+		if (platform.browserSandboxRuntime) await this.workspaceSync.ready(["/"]);
 		return this.request("snapshot.get", undefined);
 	}
 
 	async restoreSnapshot(
 		request: SandboxRestoreSnapshotRequest,
 	): Promise<{ restored: true }> {
+		if (platform.browserSandboxRuntime) await this.workspaceSync.ready(["/"]);
 		const result = await this.request("snapshot.restore", request, 60_000);
 		// The restored files, and deletes of the ones it lacks, saved on the
 		// host; the new VFS is filled from it on next use.

@@ -12,14 +12,17 @@ import {
 	Presentation,
 } from "lucide-react";
 import React from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import {
 	MEMON_BOT_FILE_NAME,
+	MEMON_LINUX_APPS,
 	MEMON_MEMORY_FILE_NAME,
 	MEMON_STUDIO_EXTENSION,
 	MEMON_TASKS_EXTENSION,
 	MEMON_TERMINAL_EXTENSION,
 	MEMON_VISUAL_EXTENSION,
+	type MemonLinuxApp,
 } from "@/services/memon/constants";
 import { memonFileKind } from "@/services/memon/file-kinds";
 import type { MemonFileEntry } from "@/services/memon/types";
@@ -139,14 +142,17 @@ const rank = (entry: MemonFileEntry): number =>
  */
 const MemonDesktopIconsView: React.FC<{
 	entries: MemonFileEntry[];
+	apps?: MemonLinuxApp[];
+	onOpenApp?: (app: MemonLinuxApp) => void;
 	onOpen: (path: string) => void;
 	/** What a right-click on an icon offers: Open, Cut, Copy, Delete… */
 	menuActions?: (entry: MemonFileEntry) => MemonMenuAction[];
 	/** Delete (⌘⌫ on a Mac) on the selected icon. */
 	onDelete?: (path: string) => void;
-}> = ({ entries, onOpen, menuActions, onDelete }) => {
+}> = ({ entries, apps, onOpenApp, onOpen, menuActions, onDelete }) => {
+	const { t } = useTranslation("common");
 	const [selected, setSelected] = React.useState<string | null>(null);
-	if (!entries.length) return null;
+	if (!entries.length && !apps?.length) return null;
 	const ordered = [...entries].sort(
 		(a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name),
 	);
@@ -212,6 +218,32 @@ const MemonDesktopIconsView: React.FC<{
 						</span>
 						<span className="line-clamp-2 w-full text-center leading-tight [overflow-wrap:anywhere]">
 							{labelOf(entry)}
+						</span>
+					</button>
+				);
+			})}
+			{apps?.map((app) => {
+				const Icon = MEMON_APP_ICONS[app];
+				const label = MEMON_LINUX_APPS[app];
+				return (
+					<button
+						key={app}
+						type="button"
+						data-testid={`memon-desktop-app-${app}`}
+						title={label}
+						onClick={() => onOpenApp?.(app)}
+						className="flex w-[84px] flex-col items-center gap-1.5 rounded-lg px-1 pb-1.5 pt-2 text-xs font-medium text-foreground hover:bg-foreground/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+					>
+						<span
+							className={cn(
+								"flex h-10 w-10 items-center justify-center rounded-lg",
+								MEMON_APP_TINTS[app],
+							)}
+						>
+							<Icon size={20} />
+						</span>
+						<span className="line-clamp-2 w-full text-center leading-tight">
+							{label}
 						</span>
 					</button>
 				);

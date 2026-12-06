@@ -2,7 +2,11 @@ import type {
 	WebHistoryDirection,
 	WebOutlineActionRequest,
 } from "@/services/web-browser/web-browser-protocol";
-import type { MemonStudioToolId, MemonWindowApp } from "./constants";
+import type {
+	MemonLinuxApp,
+	MemonStudioToolId,
+	MemonWindowApp,
+} from "./constants";
 import type { MemonFeatureConfig } from "./feature-config";
 import type { MemonScheduleInput } from "./memon-machine";
 import type { MemonKitAppId } from "./apps";
@@ -162,6 +166,7 @@ export interface MemonOperationPayloadMap {
 		create?: boolean;
 	}>;
 	"window.open": Keyed<{ app: MemonWindowApp }>;
+	"apps.install": Keyed<{ app: MemonLinuxApp }>;
 	"window.focus": Keyed<{ windowId: string }>;
 	"window.minimize": Keyed<{ windowId: string }>;
 	"window.maximize": Keyed<{ windowId: string }>;

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
 	copyFile,
 	cp,
@@ -12,6 +13,12 @@ import {
 import { defineConfig } from "vite";
 
 const basePath = "/memorall/studio/";
+const externalDebianAssets =
+	process.env.VITE_MEMORALL_WEB_LINUX_DEBIAN_ASSETS_URL?.trim();
+const linuxAssetSelection = externalDebianAssets ? "alpine" : "all";
+const linuxAssetsDirectory = fileURLToPath(
+	new URL("../../publish/.cache/unkernel-alpine", import.meta.url),
+);
 const repositoryRoot = fileURLToPath(new URL("../..", import.meta.url));
 const landingDirectory = fileURLToPath(
 	new URL("../../runner", import.meta.url),
@@ -121,7 +128,8 @@ export default defineConfig({
 		{
 			name: "memorall-web-shell-assets",
 			async buildStart() {
-				await rm(deploymentDirectory, { recursive: true, force: true });
+				if (this.environment.mode === "build")
+					await rm(deploymentDirectory, { recursive: true, force: true });
 			},
 			// The shell's icons and web manifest live outside `publicDir`, which is
 			// shared with the extension build, so the dev server serves them here to
@@ -177,8 +185,78 @@ export default defineConfig({
 						"utf8",
 					),
 				]);
+				{
+					const { removeLegacyBrowserSandboxAssets } = await import(
+						"../../tools/prepare-unkernel-assets.mjs"
+					);
+					await removeLegacyBrowserSandboxAssets(outputDirectory);
+					const packageManifest = createRequire(import.meta.url).resolve(
+						"unkernel/package.json",
+					);
+					const notices = `${outputDirectory}/licenses/unkernel`;
+					await mkdir(notices, { recursive: true });
+					await Promise.all(
+						["LICENSE", "LICENSE-MIT", "THIRD-PARTY.md"].map((file) =>
+							copyFile(
+								new URL(file, pathToFileURL(packageManifest)),
+								`${notices}/${file}`,
+							),
+						),
+					);
+				}
 				// Last, so the precache list it derives can see every emitted file.
 				await writeServiceWorker();
+			},
+		},
+		{
+			name: "memorall-unkernel-assets",
+			async buildStart() {
+				const { prepareUnkernelAssets } = await import(
+					"../../tools/prepare-unkernel-assets.mjs"
+				);
+				if (externalDebianAssets) {
+					const url = new URL(externalDebianAssets);
+					if (
+						url.protocol !== "https:" ||
+						url.username ||
+						url.password ||
+						url.search ||
+						url.hash
+					)
+						throw new Error(
+							"VITE_MEMORALL_WEB_LINUX_DEBIAN_ASSETS_URL must be an HTTPS directory URL.",
+						);
+				}
+				await prepareUnkernelAssets(linuxAssetsDirectory, linuxAssetSelection);
+			},
+			async configureServer(server) {
+				const { serveUnkernelAsset } = await import(
+					"../../tools/prepare-unkernel-assets.mjs"
+				);
+				server.middlewares.use(
+					`${basePath}linux-sandbox`,
+					(request, response, next) =>
+						serveUnkernelAsset(
+							linuxAssetsDirectory,
+							request,
+							response,
+							next,
+							linuxAssetSelection,
+						),
+				);
+			},
+			async closeBundle() {
+				if (this.environment.mode !== "build") return;
+				const { unkernelAssetFiles } = await import(
+					"../../tools/prepare-unkernel-assets.mjs"
+				);
+				const directory = `${outputDirectory}/linux-sandbox`;
+				await mkdir(directory, { recursive: true });
+				await Promise.all(
+					unkernelAssetFiles(linuxAssetSelection).map((file) =>
+						copyFile(`${linuxAssetsDirectory}/${file}`, `${directory}/${file}`),
+					),
+				);
 			},
 		},
 	],

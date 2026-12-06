@@ -19,8 +19,7 @@ describe("the HTML artifact page", () => {
 	it("is the sandbox page the frame looks for once builds rename them", () => {
 		const pages = sandboxPages();
 		expect(pages[FRAME_PAGE_INDEX]).toBe("sandbox/pages/html-artifact.html");
-		// The sandbox runtime falls back to the last page: it must stay last.
-		expect(pages.at(-1)).toContain("sandbox-container-runtime");
+		expect(pages).not.toContain("sandbox/pages/sandbox-container-runtime.html");
 	});
 
 	it("lists the HyperFrames preview where the player looks for it", () => {

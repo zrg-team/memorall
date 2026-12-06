@@ -6,7 +6,11 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/main/components/ui/popover";
-import type { MemonWindowApp } from "@/services/memon/constants";
+import {
+	isMemonLinuxApp,
+	MEMON_LINUX_APPS,
+	type MemonWindowApp,
+} from "@/services/memon/constants";
 import type { MemonWindowState } from "@/services/memon/types";
 import {
 	type MemonDockGroupId,
@@ -165,7 +169,11 @@ const DockGroup: React.FC<{
 						<DockButton
 							key={launcher.id}
 							app={launcher.id}
-							label={t(`memonComputer.apps.${launcher.id}`)}
+							label={
+								isMemonLinuxApp(launcher.id)
+									? MEMON_LINUX_APPS[launcher.id]
+									: t(`memonComputer.apps.${launcher.id}`)
+							}
 							compact={false}
 							disabled={!launcher.available}
 							reason={launcher.reason}
@@ -231,7 +239,11 @@ export const MemonDock: React.FC<{
 		<DockButton
 			key={launcher.id}
 			app={launcher.id}
-			label={t(`memonComputer.apps.${launcher.id}`)}
+			label={
+				isMemonLinuxApp(launcher.id)
+					? MEMON_LINUX_APPS[launcher.id]
+					: t(`memonComputer.apps.${launcher.id}`)
+			}
 			compact={compact}
 			disabled={!launcher.available}
 			reason={launcher.reason}

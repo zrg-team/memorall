@@ -1,5 +1,6 @@
 import { cp, mkdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
+import { copyUnkernelAssets, removeLegacyBrowserSandboxAssets } from "./prepare-unkernel-assets.mjs";
 
 const supportedBrowsers = new Set(["chromium", "chrome", "edge", "firefox"]);
 const browsers = process.argv.slice(2);
@@ -22,6 +23,10 @@ for (const browser of browsers) {
 	await rm(destination, { recursive: true, force: true });
 	await mkdir(path.dirname(destination), { recursive: true });
 	await cp(source, destination, { recursive: true });
+	await Promise.all([
+		copyUnkernelAssets(path.join(destination, "linux-sandbox")),
+		removeLegacyBrowserSandboxAssets(destination),
+	]);
 	await rm(source, { recursive: true, force: true });
 
 	console.log(

@@ -4,6 +4,7 @@ import type { StudioContentPart } from "@/types/studio";
 import type {
 	MemonAppId,
 	MemonBuiltinApp,
+	MemonLinuxApp,
 	MemonStudioToolId,
 	MemonWindowApp,
 } from "./constants";
@@ -458,6 +459,11 @@ export interface MemonMachineSnapshot {
 	apps: MemonAppAvailability[];
 	/** The built-in apps this computer has (pi code can be turned off). */
 	builtInApps?: MemonBuiltinApp[];
+	installedLinuxApps?: MemonLinuxApp[];
+	/** Installs under way: percent done, or null while it has no measure. */
+	installingLinuxApps?: Partial<Record<MemonLinuxApp, number | null>>;
+	/** The Linux apps offered in the App Store. */
+	availableLinuxApps?: MemonLinuxApp[];
 	/** The hosted apps this computer has (they come with Files). */
 	hostedApps?: HostedAppId[];
 	/** Each open hosted app window: its file and what the agent reads of it. */

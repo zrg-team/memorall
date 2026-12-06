@@ -612,7 +612,18 @@
 			"documents": "Documents",
 			"presentation": "Presentation",
 			"whiteboard": "Whiteboard",
-			"pdf": "PDF"
+			"pdf": "PDF",
+			"appStore": "App Store",
+			"dillo": "Dillo",
+			"firefox": "Firefox",
+			"chromium": "Chromium",
+			"ladybird": "Ladybird",
+			"docker": "Docker",
+			"claudeCode": "Claude Code",
+			"glimmer": "Glimmer",
+			"htop": "htop",
+			"node": "Node.js",
+			"python": "Python"
 		},
 		"dock": {
 			"groups": {
@@ -1009,6 +1020,32 @@
 			"openFolder": "Open ~/Visuals",
 			"source": "Source",
 			"visual": "Visual"
+		},
+		"linuxApp": {
+			"starting": "Starting {{app}}…",
+			"closed": "{{app}} has closed.",
+			"display": "{{app}} display",
+			"keyboardHint": "Focus the display to use the keyboard. Press Shift+Esc to leave it.",
+			"openTerminal": "Open Terminal"
+		},
+		"appStore": {
+			"search": "Search apps",
+			"install": "Install",
+			"open": "Open",
+			"empty": "No apps match this search.",
+			"installing": "Installing…",
+			"installingNamed": "Installing {{app}}",
+			"groups": {
+				"browsers": "Browsers",
+				"linux": "Linux",
+				"agents": "AI",
+				"desktop": "Desktop",
+				"tools": "Developer tools",
+				"runtimes": "Programming languages",
+				"servers": "Servers",
+				"games": "Games",
+				"system": "System"
+			}
 		}
 	}
 }

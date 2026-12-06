@@ -616,7 +616,18 @@
 			"documents": "Tài liệu",
 			"presentation": "Trình chiếu",
 			"whiteboard": "Bảng trắng",
-			"pdf": "PDF"
+			"pdf": "PDF",
+			"appStore": "Cửa hàng ứng dụng",
+			"dillo": "Dillo",
+			"firefox": "Firefox",
+			"chromium": "Chromium",
+			"ladybird": "Ladybird",
+			"docker": "Docker",
+			"claudeCode": "Claude Code",
+			"glimmer": "Glimmer",
+			"htop": "htop",
+			"node": "Node.js",
+			"python": "Python"
 		},
 		"dock": {
 			"groups": {
@@ -999,6 +1010,32 @@
 			"openFolder": "Mở ~/Visuals",
 			"source": "Mã nguồn",
 			"visual": "Hình"
+		},
+		"linuxApp": {
+			"starting": "Đang khởi động {{app}}…",
+			"closed": "{{app}} đã đóng.",
+			"display": "Màn hình {{app}}",
+			"keyboardHint": "Chọn màn hình để dùng bàn phím. Nhấn Shift+Esc để thoát.",
+			"openTerminal": "Mở Terminal"
+		},
+		"appStore": {
+			"search": "Tìm ứng dụng",
+			"install": "Cài đặt",
+			"open": "Mở",
+			"empty": "Không tìm thấy ứng dụng phù hợp.",
+			"installing": "Đang cài…",
+			"installingNamed": "Đang cài {{app}}",
+			"groups": {
+				"browsers": "Trình duyệt",
+				"linux": "Linux",
+				"agents": "AI",
+				"desktop": "Màn hình",
+				"tools": "Công cụ lập trình",
+				"runtimes": "Ngôn ngữ lập trình",
+				"servers": "Máy chủ",
+				"games": "Trò chơi",
+				"system": "Hệ thống"
+			}
 		}
 	}
 }

@@ -10,6 +10,8 @@ import {
 import { describeSchedule } from "./apps/scheduler-view";
 import {
 	MEMON_SCREEN_CHAR_BUDGET,
+	MEMON_LINUX_APPS,
+	isMemonLinuxApp,
 	MEMON_TEXT_PAGE_LINES,
 	memonDisplayPath,
 	memonHomePaths,
@@ -42,6 +44,8 @@ const APP_LABEL: Record<MemonWindowState["app"], string> = {
 	editor: "Editor",
 	viewer: "Viewer",
 	terminal: "Terminal",
+	...MEMON_LINUX_APPS,
+	appStore: "App Store",
 	tasks: "Tasks",
 	scheduler: "Scheduler",
 	studio: "Studio",
@@ -387,6 +391,20 @@ const truncateLine = (value: string, max: number): string =>
 
 const windowLabel = (window: MemonWindowState): string => APP_LABEL[window.app];
 
+/** The App Store's installs under way, e.g. " · installing Go 42%". */
+const installingBrief = (snapshot: MemonMachineSnapshot): string => {
+	const installs = Object.entries(snapshot.installingLinuxApps ?? {}).filter(
+		([app]) => isMemonLinuxApp(app),
+	);
+	if (installs.length === 0) return "";
+	return ` · installing ${installs
+		.map(
+			([app, percent]) =>
+				`${MEMON_LINUX_APPS[app as keyof typeof MEMON_LINUX_APPS]}${typeof percent === "number" ? ` ${percent}%` : ""}`,
+		)
+		.join(", ")}`;
+};
+
 // ── Terminal ─────────────────────────────────────────────────────────────
 
 const terminalLine = (line: MemonTerminalLine): string =>
@@ -533,6 +551,8 @@ const briefLine = (
 ): string => {
 	const min = window.minimized ? " (minimized)" : "";
 	const app = window.app;
+	if (isMemonLinuxApp(app))
+		return `── ${window.id} ${windowLabel(window)}${min}`;
 	if (isHostedAppId(app)) return hostedBrief(snapshot, { ...window, app }, min);
 	switch (app) {
 		case "browser": {
@@ -586,6 +606,8 @@ const briefLine = (
 		}
 		case "terminal":
 			return terminalBrief(window.id, min, snapshot.terminal, snapshot.home);
+		case "appStore":
+			return `── ${window.id} ${windowLabel(window)}${min}${installingBrief(snapshot)}`;
 		case "pi":
 			return piCodeBrief(snapshot, window.id, min);
 		case "fx":
@@ -687,6 +709,8 @@ const fullLines = (
 	snapshot: MemonMachineSnapshot,
 	window: MemonWindowState,
 ): string[] => {
+	if (isMemonLinuxApp(window.app))
+		return [`── ${window.id} ${windowLabel(window)}`];
 	const scroll = window.scroll ?? 0;
 	if (isHostedApp(window)) return hostedLines(snapshot, window, scroll);
 	// Apps built with the kit: the window's own controls, with their refs.
@@ -819,6 +843,10 @@ const fullLines = (
 		}
 		case "terminal":
 			return terminalLines(window.id, snapshot.terminal, snapshot.home, scroll);
+		case "appStore":
+			return [
+				`── ${window.id} ${windowLabel(window)}${installingBrief(snapshot)}`,
+			];
 		case "pi":
 			return piCodeLines(snapshot, window.id, scroll);
 		case "fx":

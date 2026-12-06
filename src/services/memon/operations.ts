@@ -566,6 +566,12 @@ export const runMemonOperation = async (
 				(machine) => machine.openPiCode(cwd, { continueLast, create }),
 			);
 		}
+		case "apps.install": {
+			const { key, app } = job.payload;
+			return userInput(key, `installed ${app}`, (machine) =>
+				machine.installLinuxApp(app),
+			);
+		}
 		case "window.open": {
 			const { key, app } = job.payload;
 			return userInput(key, `opened ${app}`, async (machine) => {

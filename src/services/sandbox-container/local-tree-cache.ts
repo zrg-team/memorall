@@ -14,6 +14,8 @@ export interface LocalTreeEntry {
 	/** Relative to the tree. */
 	path: string;
 	dir?: boolean;
+	mode?: number;
+	link?: string;
 	offset?: number;
 	length?: number;
 }

@@ -8,6 +8,7 @@ import type {
 	WebSessionEvent,
 } from "@/services/web-browser/web-browser-protocol";
 import { MemonApprovalRequiredError } from "../approval-error";
+import { MEMON_GUEST_HOME } from "../constants";
 import type { FxRunner, MemonFxPort } from "../apps/fx/fx-app";
 import type {
 	MemonPiCodePort,
@@ -25,6 +26,7 @@ import {
 	normalizeBrowserUrl,
 	screenshotName,
 } from "../memon-machine";
+import { serializeScreen } from "../screen-serializer";
 import type { MemonStudioRequest } from "../studio-app";
 import { runTerminalAction } from "../terminal/terminal-actions";
 import type { MemonPiCodeFolder, MemonSchedule } from "../types";
@@ -354,6 +356,130 @@ describe("MemonMachine", () => {
 
 	afterEach(() => {
 		vi.useRealTimers();
+	});
+
+	it("installs Linux apps from the store and remembers their shortcuts", async () => {
+		const { machine: regularMachine, ports } = createMachine();
+		expect(regularMachine.snapshot().builtInApps).not.toContain("appStore");
+		expect(() => regularMachine.openWindow("appStore")).toThrow(
+			"requires the MemonOS Linux environment",
+		);
+
+		const install = vi.fn(async () => undefined);
+		const linuxPorts = {
+			...ports,
+			linuxApps: { install },
+		};
+		const machine = new MemonMachine(
+			"linux",
+			linuxPorts,
+			DEFAULT_MEMON_FEATURE_CONFIG,
+		);
+		await machine.terminal.refreshAvailability();
+		await machine.prepareDesktop();
+		expect(machine.snapshot().builtInApps).toContain("appStore");
+		expect(() => machine.openWindow("xpaint")).toThrow("Install this app");
+		await machine.installLinuxApp("xpaint");
+		expect(install).toHaveBeenCalledWith("xpaint", expect.any(Function));
+		expect(machine.snapshot().installedLinuxApps).toEqual(["xpaint"]);
+		const window = machine.openWindow("xpaint");
+		expect(machine.snapshot().focusedWindowId).toBe(window.id);
+		const reopened = new MemonMachine(
+			"linux",
+			linuxPorts,
+			DEFAULT_MEMON_FEATURE_CONFIG,
+		);
+		await reopened.prepareDesktop();
+		expect(reopened.snapshot().installedLinuxApps).toEqual(["xpaint"]);
+
+		machine.configure({
+			...DEFAULT_MEMON_FEATURE_CONFIG,
+			apps: { ...DEFAULT_MEMON_FEATURE_CONFIG.apps, terminal: false },
+		});
+		expect(machine.snapshot().builtInApps).not.toContain("appStore");
+		expect(machine.snapshot().windows).toHaveLength(0);
+		expect(() => machine.openWindow("xpaint")).toThrow(
+			"terminal app is turned off",
+		);
+	});
+
+	it("hides disabled Linux apps, including previously installed apps", async () => {
+		const { ports, files } = createMachine();
+		const install = vi.fn(async () => undefined);
+		const linuxPorts = {
+			...ports,
+			linuxApps: { install },
+		};
+		// Simulate a shortcut saved by a previous version.
+		files.set(`${MEMON_GUEST_HOME}/.memon-app-firefox`, "installed\n");
+		const machine = new MemonMachine(
+			"linux-offline",
+			linuxPorts,
+			DEFAULT_MEMON_FEATURE_CONFIG,
+		);
+		await machine.terminal.refreshAvailability();
+		await machine.prepareDesktop();
+
+		const { availableLinuxApps, installedLinuxApps, builtInApps } =
+			machine.snapshot();
+		for (const app of [
+			"dillo",
+			"firefox",
+			"chromium",
+			"ladybird",
+			"docker",
+			"claudeCode",
+		] as const) {
+			expect(availableLinuxApps).not.toContain(app);
+			expect(() => machine.openWindow(app)).toThrow(
+				"This Linux app is disabled.",
+			);
+			await expect(machine.installLinuxApp(app)).rejects.toThrow(
+				"This Linux app is disabled.",
+			);
+		}
+		expect(availableLinuxApps).toEqual(
+			expect.arrayContaining(["go", "rust", "xpaint", "sqlite"]),
+		);
+		expect(installedLinuxApps).toEqual([]);
+		expect(builtInApps).not.toContain("firefox");
+		expect(install).not.toHaveBeenCalled();
+	});
+
+	it("shows a Linux app's install progress until the install ends", async () => {
+		const { ports } = createMachine();
+		let report: (progress: number | null) => void = () => undefined;
+		let finish: () => void = () => undefined;
+		const install = vi.fn(
+			(_app: string, onProgress?: (progress: number | null) => void) =>
+				new Promise<void>((resolve) => {
+					report = onProgress ?? report;
+					finish = resolve;
+				}),
+		);
+		const machine = new MemonMachine(
+			"linux-progress",
+			{ ...ports, linuxApps: { install } },
+			DEFAULT_MEMON_FEATURE_CONFIG,
+		);
+		await machine.terminal.refreshAvailability();
+		const window = machine.openWindow("appStore");
+		const installing = machine.installLinuxApp("go");
+		expect(machine.snapshot().installingLinuxApps).toEqual({ go: null });
+
+		const revision = machine.snapshot().revision;
+		report(0.426);
+		expect(machine.snapshot().installingLinuxApps).toEqual({ go: 42 });
+		report(0.429);
+		expect(machine.snapshot().revision).toBe(revision + 1);
+		expect(serializeScreen(machine.snapshot())).toContain(
+			`── ${window.id} App Store · installing Go 42%`,
+		);
+
+		finish();
+		await installing;
+		expect(machine.snapshot().installingLinuxApps).toEqual({});
+		expect(machine.snapshot().installedLinuxApps).toEqual(["go"]);
 	});
 
 	it("opens pages in one browser window and reserves each tab session", async () => {

@@ -181,30 +181,41 @@ export const buildBrowserSandboxPrompt = (
 	commands: readonly SandboxInstalledCommand[] = [],
 	notes: readonly string[] = [],
 	runtime = "almostnode",
-): string =>
-	tools.length === 0
+): string => {
+	const linux = runtime === "unkernel";
+	const desktop = runtime.startsWith("qemu-");
+	const runtimeNote = linux
+		? "- The runtime is an Alpine Linux guest in the browser. Run shell commands and use the mounted workspace for files."
+		: desktop
+			? "- The runtime is an Ubuntu Linux VM with real shell commands and native Node.js. Tools install on first use and persist. Persistent REPL and snapshots are unavailable."
+			: "- The runtime is AlmostNode in the browser, not OS Node.js. Browser-compatible JavaScript, TypeScript, npm packages, and common Node shims are supported; native addons and OS process assumptions are not.";
+	return tools.length === 0
 		? ""
 		: `# SANDBOX
 Use the active sandbox when code must be executed, packages tested, commands run, or a web app previewed.
 
 Available sandbox tools: ${tools.join(", ")}.
 
-${runtime.startsWith("qemu-") ? "- The runtime is an Ubuntu Linux VM with real shell commands and native Node.js. Tools install on first use and persist. Persistent REPL and snapshots are unavailable." : "- The runtime is AlmostNode in the browser, not OS Node.js. Browser-compatible JavaScript, TypeScript, npm packages, and common Node shims are supported; native addons and OS process assumptions are not."}${python ? `\n${pythonGuidance(python)}` : ""}${commands.length ? `\n${commandsGuidance(commands, runtime.startsWith("qemu-"))}` : ""}${notes.map((note) => `\n- ${note}`).join("")}
+${runtimeNote}${python ? `\n${pythonGuidance(python)}` : ""}${commands.length ? `\n${commandsGuidance(commands, desktop)}` : ""}${notes.map((note) => `\n- ${note}`).join("")}
 ${[
 	tools.includes("sandbox_run") &&
 		"- Use the existing fs_read, fs_write, fs_edit, fs_ls, fs_glob, fs_grep, fs_mkdir, and fs_remove tools for workspace files. The harness synchronizes those files with the sandbox.",
 	tools.includes("sandbox_run") &&
-		(runtime.startsWith("qemu-")
-			? "- Use sandbox_run for code, workspace files, and shell commands."
-			: "- Use sandbox_run for code, workspace files, commands, and REPL evaluation."),
+		(linux
+			? "- Use sandbox_run with operation command for Linux shell commands. Its code, file, and repl operations use native Node.js when available."
+			: desktop
+				? "- Use sandbox_run for code, workspace files, and shell commands."
+				: "- Use sandbox_run for code, workspace files, commands, and REPL evaluation."),
 	tools.includes("sandbox_process") &&
 		"- For a running command, continue with sandbox_process read and its returned nextCursor; never invent or alter opaque IDs and cursors. Output, logs, and response bodies are bounded; continue reads when output is truncated or the process is still running.",
 	tools.includes("sandbox_packages") &&
 		"- Use sandbox_packages only when a dependency is required.",
 	tools.includes("sandbox_preview") &&
-		(runtime.startsWith("qemu-")
-			? "- Use sandbox_preview for server lifecycle and HTTP requests. Open the returned preview URL with render_artifact to view a web page; never construct a localhost URL."
-			: "- Use sandbox_preview for web server lifecycle. Use request for APIs and render for visible web pages. Always use the returned preview URL or render result; never construct localhost URLs. After changing files used by a running preview, call sandbox_preview with restart before checking the result."),
+		(linux
+			? "- Use sandbox_preview with operation request and the guest server's port to make HTTP requests. Open the returned renderUrl when a preview is started."
+			: desktop
+				? "- Use sandbox_preview for server lifecycle and HTTP requests. Open the returned preview URL with render_artifact to view a web page; never construct a localhost URL."
+				: "- Use sandbox_preview for web server lifecycle. Use request for APIs and render for visible web pages. Always use the returned preview URL or render result; never construct localhost URLs. After changing files used by a running preview, call sandbox_preview with restart before checking the result."),
 	tools.includes("sandbox_inspect") &&
 		"- Use sandbox_inspect for status and diagnostics. Reset only when session state must be discarded.",
 	tools.includes("sandbox_snapshot") &&
@@ -212,6 +223,7 @@ ${[
 ]
 	.filter(Boolean)
 	.join("\n")}`;
+};
 
 export const BROWSER_SANDBOX_FEATURE_SYSTEM_PROMPT = buildBrowserSandboxPrompt(
 	SANDBOX_WEB_APP_TOOLS,

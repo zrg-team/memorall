@@ -38,6 +38,8 @@ import { isZipFileName } from "@/services/filesystem/folder-zip";
 import { isHostedAppId } from "@/services/memon/apps/hosted/catalog";
 import {
 	MEMON_BUILTIN_APPS,
+	MEMON_LINUX_APPS,
+	isMemonLinuxApp,
 	MEMON_TASKS_FILE_NAME,
 	type MemonWindowApp,
 	memonDisplayPath,
@@ -49,6 +51,11 @@ import type {
 	MemonStatus,
 	MemonWindowState,
 } from "@/services/memon/types";
+import {
+	isLinuxGraphicalApp,
+	isLinuxTerminalApp,
+} from "@/services/sandbox-container/linux-apps";
+import { SandboxContainerServiceMain } from "@/services/sandbox-container/sandbox-container-service-main";
 import { logError } from "@/utils/logger";
 import { askInChat, memonWindowTarget } from "./ask-in-chat";
 import { type CaptureCrop, captureComputerScreen } from "./capture-screen";
@@ -68,12 +75,15 @@ import { MemonLogo, MemonWindowFrame } from "./MemonWindowFrame";
 import { useDeleteConfirm } from "./use-delete-confirm";
 import { useMemonExportDownloads } from "./use-export-downloads";
 import { useMemonAskMenu } from "./use-memon-ask-menu";
+import { AppStoreWindow } from "./windows/AppStoreWindow";
 import { BrowserWindow } from "./windows/BrowserWindow";
 import { EditorWindow } from "./windows/EditorWindow";
 import { FilesWindow } from "./windows/FilesWindow";
 import { FxWindow } from "./windows/FxWindow";
 import { HostedAppWindow } from "./windows/HostedAppWindow";
 import { KitWindow } from "./windows/KitWindow";
+import { LinuxGraphicalWindow } from "./windows/LinuxGraphicalWindow";
+import { LinuxTerminalWindow } from "./windows/LinuxTerminalWindow";
 import { PiCodeWindow } from "./windows/PiCodeWindow";
 import { TerminalWindow } from "./windows/TerminalWindow";
 import { VideoWindow } from "./windows/VideoWindow";
@@ -161,6 +171,7 @@ const windowTitle = (
 	t: (key: string, values?: Record<string, unknown>) => string,
 ): string => {
 	const app = window.app;
+	if (isMemonLinuxApp(app)) return MEMON_LINUX_APPS[app];
 	if (isHostedAppId(app)) {
 		const file = snapshot.hosted?.[app]?.path?.split("/").pop();
 		return file
@@ -197,6 +208,8 @@ const windowTitle = (
 			return t("memonComputer.apps.connections");
 		case "terminal":
 			return `${t("memonComputer.apps.terminal")} · ${memonDisplayPath(snapshot.terminal.cwd, snapshot.home)}`;
+		case "appStore":
+			return t(`memonComputer.apps.${app}`);
 		case "visualize":
 			return snapshot.visual.path
 				? `${t("memonComputer.apps.visualize")} · ${snapshot.visual.title}`
@@ -442,6 +455,16 @@ export const MemonComputerPanel = React.memo<{
 
 	const renderBody = (window: MemonWindowState) => {
 		const app = window.app;
+		if (isLinuxGraphicalApp(app))
+			return (
+				<LinuxGraphicalWindow
+					app={app}
+					cwd={snapshot.home}
+					focused={window.id === snapshot.focusedWindowId}
+				/>
+			);
+		if (isLinuxTerminalApp(app))
+			return <LinuxTerminalWindow app={app} cwd={snapshot.home} />;
 		if (isHostedAppId(app)) {
 			return (
 				<HostedAppWindow
@@ -511,6 +534,17 @@ export const MemonComputerPanel = React.memo<{
 						home={snapshot.home}
 						send={send}
 						onOpenSettings={openSettings}
+					/>
+				);
+			case "appStore":
+				return (
+					<AppStoreWindow
+						machineKey={key}
+						installed={snapshot.installedLinuxApps ?? []}
+						available={snapshot.availableLinuxApps ?? []}
+						installing={snapshot.installingLinuxApps ?? {}}
+						showFx={snapshot.builtInApps?.includes("fx") ?? false}
+						send={send}
 					/>
 				);
 			case "pi":
@@ -877,6 +911,8 @@ export const MemonComputerPanel = React.memo<{
 							<>
 								<MemonDesktopIcons
 									entries={snapshot.desktop}
+									apps={snapshot.builtInApps?.filter(isMemonLinuxApp)}
+									onOpenApp={(app) => void send("window.open", { key, app })}
 									onOpen={openDesktopEntry}
 									menuActions={desktopEntryMenu}
 									onDelete={deleteDesktopEntry}
@@ -901,15 +937,20 @@ export const MemonComputerPanel = React.memo<{
 										onMaximize={() =>
 											void send("window.maximize", { key, windowId: window.id })
 										}
-										onClose={() =>
+										onClose={() => {
+											const app = window.app;
+											if (isMemonLinuxApp(app) && app !== "docker")
+												void SandboxContainerServiceMain.getInstance()
+													.request("linuxApps.close", { app }, 360_000)
+													.catch(() => undefined);
 											// A hosted app saves what it still holds first.
 											void (
 												hostedFrames.current.get(window.id)?.requestClose() ??
 												Promise.resolve()
 											).then(() =>
 												send("window.close", { key, windowId: window.id }),
-											)
-										}
+											);
+										}}
 										onMove={(rect) =>
 											send("window.move", { key, windowId: window.id, rect })
 										}

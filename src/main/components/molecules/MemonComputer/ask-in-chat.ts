@@ -6,6 +6,7 @@ import {
 	isHostedAppId,
 } from "@/services/memon/apps/hosted/catalog";
 import { sortTasks, taskStateLabel } from "@/services/memon/apps/tasks-view";
+import { isMemonLinuxApp, MEMON_LINUX_APPS } from "@/services/memon/constants";
 import {
 	memonAttachmentType,
 	memonMimeType,
@@ -30,11 +31,14 @@ export const memonWindowSource = (
 	window: MemonWindowState,
 ): string => {
 	const app = window.app;
+	if (isMemonLinuxApp(app)) return MEMON_LINUX_APPS[app];
 	if (isHostedAppId(app)) {
 		const path = snapshot.hosted?.[app]?.path;
 		return path ? `${HOSTED_APPS[app].name} · ${path}` : HOSTED_APPS[app].name;
 	}
 	switch (app) {
+		case "appStore":
+			return "App Store";
 		case "browser": {
 			const tab = snapshot.browser.tabs.find(
 				(candidate) => candidate.id === snapshot.browser.activeTabId,
@@ -83,11 +87,14 @@ export const memonWindowTarget = (
 ): MemonAskTarget | null => {
 	const source = memonWindowSource(snapshot, window);
 	const app = window.app;
+	if (isMemonLinuxApp(app)) return null;
 	if (isHostedAppId(app)) {
 		const path = snapshot.hosted?.[app]?.path;
 		return path ? { kind: "file", source, path } : null;
 	}
 	switch (app) {
+		case "appStore":
+			return null;
 		case "browser": {
 			const tab = snapshot.browser.tabs.find(
 				(candidate) => candidate.id === snapshot.browser.activeTabId,

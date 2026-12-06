@@ -22,6 +22,108 @@ production project-site URL `https://zrg-team.github.io/memorall/studio/`. The
 suite verifies initial loading, the PWA service-worker scope, manifest placement,
 first-party asset requests, and hash-route reloads.
 
+### Unkernel sandbox
+
+Unkernel is the default sandbox in the Web app and browser extension.
+The regular Web and extension build commands include it. Open MemonOS
+in a browser with WebAssembly JSPI support to use the Terminal and App Store.
+
+#### Run MemonOS Linux locally
+
+Use Node.js 22.23.1 or later within the Node 22 series, the repository's
+Yarn version, and a Chromium browser with WebAssembly JSPI support. From the
+repository root, run
+
+```sh
+yarn install
+yarn dev:web
+```
+
+1. Open the local URL printed by Vite. The app is served under
+   `/memorall/studio/`. The first start downloads and verifies the pinned
+   Linux assets on the development machine.
+2. In **Agents → Features**, enable **MemonOS Bot** for an agent and leave its
+   **Terminal** app enabled.
+3. Open **Runtime → Computer**, select that agent, and click **Start computer**.
+   In the Terminal, run `uname -sm` to confirm the guest reports
+   `Linux aarch64`. Open **App Store** from the dock to install an app.
+
+The terminal, workspace, installed packages, guest-local services and pages,
+and the public npm registry route are available in the guest. Dillo, Firefox,
+Chromium, Ladybird, Docker, and Claude Code are disabled.
+Commands run in Linux PTYs in a browser worker. The synced Documents workspace
+is mounted at `/workspace`. The main tab keeps Linux packages and app profiles
+in browser storage. A concurrent tab gets a private disk.
+
+#### Build and host the Web app
+
+Build and serve the artifact locally with
+
+```sh
+yarn build:web
+yarn serve:web
+```
+
+The static artifact is in `publish/web`. Serve that
+directory over HTTPS using the `/memorall/` base path.
+
+To test the artifact with Playwright, stop the local static server and run
+`yarn playwright test -c playwright.web.config.ts linux-sandbox`.
+The Web build includes upstream notices under `studio/licenses/unkernel/`.
+The runtime version is pinned in the root `package.json`. Review the matching
+[upstream licensing and source information](https://github.com/pithings/unkernel/blob/v0.3.0-261129-61519ce/THIRD-PARTY.md)
+before distributing a build with Linux enabled.
+
+The guest uses Alpine Linux with native Node.js, npm, Python, Git, curl,
+FFmpeg, and ImageMagick. Builds stage the checksummed Alpine disk and APKs
+from `apps/web/unkernel-alpine.lock.json`. npm registry requests reach
+`registry.npmjs.org` over HTTPS through the browser. Workspace snapshots
+preserve files, permissions, and workspace symlinks.
+
+Open **Runtime → Computer**, start MemonOS with Terminal enabled, and open
+**App Store** from the dock. The **Programming languages** section includes
+Bash, Bun, C/C++, Go, Java, Lua, Node.js, PHP, Python, Ruby, Rust, and TypeScript.
+Install a language to use its compiler or interpreter in MemonOS Terminal
+and open its dedicated launcher.
+Bun runs JavaScript and TypeScript using a pinned ARM64 musl binary staged
+with the other Linux assets. Its license is included in the same asset directory.
+Each installed app gets a desktop shortcut, a dock icon, and its own MemonOS
+window. Shortcuts are stored in the workspace.
+Go's first full build compiles parts of its standard library in the guest and
+can take several minutes.
+
+The Debian apps use the same Linux kernel, loopback network, and workspace as
+the Alpine Terminal. The guest mounts a read-only Debian root with an overlay
+on the data disk and installs checksummed ARM64 packages pinned in
+`apps/web/unkernel-debian.lock.json`. App processes run as the guest user.
+
+For GitHub Pages or another host with a tight site size limit, stage the Debian
+assets in a separate HTTPS directory and set
+`VITE_MEMORALL_WEB_LINUX_DEBIAN_ASSETS_URL` to its URL in the build shell.
+Allow cross-origin reads from the Web app's origin. The sandbox checks each
+asset's hash. To stage the directory locally, run the following command.
+[GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
+
+```sh
+node --input-type=module -e "import { prepareUnkernelAssets } from './tools/prepare-unkernel-assets.mjs'; await prepareUnkernelAssets('publish/linux-debian-assets', 'debian')"
+```
+
+Upload the contents of `publish/linux-debian-assets` to the configured
+directory. Serve each file directly from its final HTTPS URL.
+
+HTTP previews use per-server URLs and an opaque browser origin. The preview
+can embed classic scripts from the guest and capture the rendered DOM.
+Module assets and WebSocket and HMR forwarding still need integration.
+
+#### Browser extension
+
+Build with `yarn build:extension:chrome` or `yarn build:extension:edge` and
+load the unpacked artifact in the browser. Open **Runtime → Computer** in
+the extension. The Terminal and App Store use the extension's shared Linux
+guest. The extension packages the kernel, worker and pinned Linux assets.
+
+### PWA and deployment tests
+
 `pwa.spec.ts` covers the installable/offline behaviour on top of that: the
 manifest advertises icons that are actually deployed, the app boots with the
 network switched off, and a new deployment surfaces in the right panel as a

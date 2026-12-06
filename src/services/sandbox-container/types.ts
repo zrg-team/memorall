@@ -1,3 +1,9 @@
+import type { LinuxApp, LinuxGraphicalApp, LinuxLaunchApp } from "./linux-apps";
+import type {
+	LinuxDisplayFrame,
+	LinuxDisplayInput,
+	LinuxDisplaySize,
+} from "./linux-display";
 import type { LocalTreeEntry } from "./local-tree-cache";
 import type {
 	SandboxLocalTreePack,
@@ -472,6 +478,13 @@ export type SandboxOperation =
 	| "server.handleSwRequest"
 	| "snapshot.get"
 	| "snapshot.restore"
+	| "linuxDisplay.frame"
+	| "linuxDisplay.input"
+	| "linuxApps.open"
+	| "linuxApps.install"
+	| "linuxApps.installProgress"
+	| "linuxApps.close"
+	| "linuxApps.resizeTerminal"
 	| "runtime.reset";
 
 export type SandboxOperationPayloadMap = {
@@ -519,6 +532,19 @@ export type SandboxOperationPayloadMap = {
 	"server.handleSwRequest": SandboxHandleSwRequestPayload;
 	"snapshot.get": undefined;
 	"snapshot.restore": SandboxRestoreSnapshotRequest;
+	"linuxDisplay.frame": { app: LinuxGraphicalApp; since?: number };
+	"linuxDisplay.input": { app: LinuxGraphicalApp; input: LinuxDisplayInput };
+	"linuxApps.open": {
+		app: LinuxLaunchApp;
+		cwd: string;
+		cols?: number;
+		rows?: number;
+		display?: LinuxDisplaySize;
+	};
+	"linuxApps.install": { app: LinuxApp };
+	"linuxApps.installProgress": { app: LinuxApp };
+	"linuxApps.close": { app: LinuxLaunchApp };
+	"linuxApps.resizeTerminal": { commandId: string; cols: number; rows: number };
 	"runtime.reset": undefined;
 };
 
@@ -563,6 +589,14 @@ export type SandboxOperationResultMap = {
 	"server.handleSwRequest": SandboxHandleSwRequestResult;
 	"snapshot.get": SandboxSnapshotResult;
 	"snapshot.restore": { restored: true };
+	"linuxDisplay.frame": LinuxDisplayFrame | null;
+	"linuxDisplay.input": void;
+	"linuxApps.open": { commandId: string };
+	"linuxApps.install": void;
+	/** 0 to 1; null while it waits, has no measure, or is not installing. */
+	"linuxApps.installProgress": { progress: number | null };
+	"linuxApps.close": void;
+	"linuxApps.resizeTerminal": void;
 	"runtime.reset": { reset: true };
 };
 

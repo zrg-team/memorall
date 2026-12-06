@@ -31,6 +31,9 @@ import {
 } from "@/services/llm/constants";
 import { RuntimeProcessor } from "@/services/runtime/runtime-processor";
 import { registerTabTranscriptionOffscreen } from "@/platform/extension/tab-transcription-offscreen";
+import { registerExtensionBrowserSandboxRuntime } from "@/platform/extension/browser-sandbox-runtime";
+
+registerExtensionBrowserSandboxRuntime();
 
 type OffscreenGlobal = typeof globalThis & {
 	__memorallOffscreenProcessor__?: OffscreenProcessor;
