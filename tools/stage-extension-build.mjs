@@ -1,11 +1,17 @@
 import { cp, mkdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
-import { copyUnkernelAssets, removeLegacyBrowserSandboxAssets } from "./prepare-unkernel-assets.mjs";
+import {
+	copyUnkernelAssets,
+	removeLegacyBrowserSandboxAssets,
+} from "./prepare-unkernel-assets.mjs";
 
 const supportedBrowsers = new Set(["chromium", "chrome", "edge", "firefox"]);
 const browsers = process.argv.slice(2);
 
-if (browsers.length === 0 || browsers.some((browser) => !supportedBrowsers.has(browser))) {
+if (
+	browsers.length === 0 ||
+	browsers.some((browser) => !supportedBrowsers.has(browser))
+) {
 	throw new Error(
 		"Usage: node tools/stage-extension-build.mjs <chromium|chrome|edge|firefox> [...]",
 	);
@@ -24,7 +30,7 @@ for (const browser of browsers) {
 	await mkdir(path.dirname(destination), { recursive: true });
 	await cp(source, destination, { recursive: true });
 	await Promise.all([
-		copyUnkernelAssets(path.join(destination, "linux-sandbox")),
+		copyUnkernelAssets(path.join(destination, "linux-sandbox"), "extension"),
 		removeLegacyBrowserSandboxAssets(destination),
 	]);
 	await rm(source, { recursive: true, force: true });

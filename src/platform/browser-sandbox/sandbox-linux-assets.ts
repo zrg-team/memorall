@@ -1,4 +1,11 @@
 import { type Fs, FsError } from "unkernel/web";
+import alpine from "../../../apps/web/unkernel-alpine.lock.json";
+import distribution from "../../../apps/web/unkernel-distribution.json";
+
+const bootFiles = new Set([
+	alpine.distro.file,
+	...alpine.packages.map(([, file]) => file),
+]);
 
 type DownloadListener = (name: string, loaded: number) => void;
 const downloadListeners = new Set<DownloadListener>();
@@ -17,22 +24,27 @@ export function observeLinuxAssetDownloads(
 export async function loadLinuxAsset(
 	name: string,
 	size: number,
-	remote?: { base: URL; sha256: string },
+	sha256: string,
+	base?: URL,
 	onProgress?: (loaded: number) => void,
 ): Promise<Uint8Array> {
-	const response = await fetch(
-		remote
-			? new URL(name, remote.base)
-			: new URL(
-					`${import.meta.env.BASE_URL}linux-sandbox/${name}`,
-					self.location.origin,
-				),
-		{
-			redirect: "error",
-			credentials: remote ? "omit" : "same-origin",
-			signal: AbortSignal.timeout(120_000),
-		},
-	);
+	const hosted =
+		self.location.protocol.endsWith("-extension:") &&
+		!bootFiles.has(name) &&
+		size > distribution.extensionMaxBundledOptionalBytes;
+	const remoteBase = hosted ? new URL(distribution.pagesBaseUrl) : base;
+	const url = remoteBase
+		? new URL(name, remoteBase)
+		: new URL(
+				`${import.meta.env.BASE_URL}linux-sandbox/${name}`,
+				self.location.origin,
+			);
+	if (hosted) url.searchParams.set("sha256", sha256);
+	const response = await fetch(url, {
+		redirect: "error",
+		credentials: remoteBase ? "omit" : "same-origin",
+		signal: AbortSignal.timeout(120_000),
+	});
 	if (!response.ok || !response.body)
 		throw new Error(`Linux sandbox asset ${name}: HTTP ${response.status}`);
 	const bytes = new Uint8Array(size);
@@ -51,12 +63,12 @@ export async function loadLinuxAsset(
 	}
 	if (loaded !== size)
 		throw new Error(`Incomplete Linux sandbox asset: ${name}`);
-	if (remote) {
+	if (remoteBase) {
 		const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
 		const hash = Array.from(digest, (byte) =>
 			byte.toString(16).padStart(2, "0"),
 		).join("");
-		if (hash !== remote.sha256)
+		if (hash !== sha256)
 			throw new Error(`Linux sandbox asset checksum mismatch: ${name}`);
 	}
 	return bytes;
@@ -64,7 +76,7 @@ export async function loadLinuxAsset(
 
 /** Serve staged assets to the guest. Open files fetch their contents on first read. */
 export function linuxAssetFileSystem(
-	entries: Iterable<readonly [string, number, string?]>,
+	entries: Iterable<readonly [string, number, string]>,
 	base?: URL,
 ): Fs {
 	const files = new Map(
@@ -91,9 +103,6 @@ export function linuxAssetFileSystem(
 		open(path, flags) {
 			if (flags.write) throw new FsError("EROFS");
 			const { size, sha256 } = entryAt(path);
-			if (base && !sha256)
-				throw new FsError("EIO", "Remote Linux asset has no checksum");
-			const remote = base && sha256 ? { base, sha256 } : undefined;
 			const name = path.slice(1);
 			const report = (loaded: number) => {
 				for (const listener of downloadListeners) listener(name, loaded);
@@ -101,7 +110,7 @@ export function linuxAssetFileSystem(
 			let content: Promise<Uint8Array> | undefined;
 			return {
 				async read(offset, length) {
-					content ??= loadLinuxAsset(name, size, remote, report);
+					content ??= loadLinuxAsset(name, size, sha256, base, report);
 					return (await content).subarray(offset, offset + length);
 				},
 			};

@@ -1,14 +1,28 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import {
+	cpSync,
+	existsSync,
+	mkdtempSync,
+	readdirSync,
+	rmSync,
+	statSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import {
+	copyUnkernelAssets,
+	prepareUnkernelAssets,
+	unkernelCache,
+} from "./prepare-unkernel-assets.mjs";
 
 const rootDirectory = process.cwd();
 const sourceDirectory = resolve(rootDirectory, "publish", "web");
 const branch = "gh-pages";
 const remote = "origin";
 const dryRun = process.argv.includes("--dry-run");
+const linuxAssetsOnly = process.argv.includes("--linux-assets-only");
+const pagesLimitBytes = 1_000_000_000;
 const apiHeaders = [
 	"-H",
 	"Accept: application/vnd.github+json",
@@ -25,11 +39,15 @@ const requiredArtifacts = [
 	"studio/index.html",
 ];
 
-for (const artifact of requiredArtifacts) {
-	if (!existsSync(join(sourceDirectory, artifact))) {
-		throw new Error(
-			`GitHub Pages artifact is incomplete: ${artifact}. Run yarn package:web first.`,
-		);
+if (linuxAssetsOnly) {
+	await prepareUnkernelAssets(unkernelCache, "extension-hosted");
+} else {
+	for (const artifact of requiredArtifacts) {
+		if (!existsSync(join(sourceDirectory, artifact))) {
+			throw new Error(
+				`GitHub Pages artifact is incomplete: ${artifact}. Run yarn package:web first.`,
+			);
+		}
 	}
 }
 
@@ -71,6 +89,20 @@ function copyDirectoryContents(source, destination) {
 			recursive: true,
 		});
 	}
+}
+
+function publishedBytes(directory) {
+	return readdirSync(directory, { withFileTypes: true }).reduce(
+		(bytes, entry) => {
+			if (entry.name === ".git") return bytes;
+			const path = join(directory, entry.name);
+			return (
+				bytes +
+				(entry.isDirectory() ? publishedBytes(path) : statSync(path).size)
+			);
+		},
+		0,
+	);
 }
 
 function configureGitIdentity(repository) {
@@ -162,7 +194,7 @@ function waitForPagesBuild(repository, commit) {
 		const build = readLatestBuild(repository);
 		if (build) {
 			lastStatus = build.status;
-			if (build.status === "errored") {
+			if (build.status === "errored" && build.commit === commit) {
 				throw new Error(
 					`GitHub Pages build failed: ${build.error || "no error message reported"}`,
 				);
@@ -195,19 +227,40 @@ try {
 		capture: true,
 	});
 	if (remoteBranch) {
-		run("git", ["fetch", remote, branch], {
-			cwd: temporaryDirectory,
-		});
+		run(
+			"git",
+			["fetch", ...(linuxAssetsOnly ? ["--depth=1"] : []), remote, branch],
+			{
+				cwd: temporaryDirectory,
+			},
+		);
 		run("git", ["checkout", "-B", branch, "FETCH_HEAD"], {
 			cwd: temporaryDirectory,
 		});
 	} else {
+		if (linuxAssetsOnly)
+			throw new Error(
+				"Publish the GitHub Pages site before adding Linux assets.",
+			);
 		run("git", ["checkout", "--orphan", branch], {
 			cwd: temporaryDirectory,
 		});
 	}
-	clearDirectory(temporaryDirectory);
-	copyDirectoryContents(sourceDirectory, temporaryDirectory);
+	if (linuxAssetsOnly) {
+		await copyUnkernelAssets(
+			join(temporaryDirectory, "studio", "linux-sandbox"),
+			"extension-hosted",
+		);
+		const size = publishedBytes(temporaryDirectory);
+		if (size > pagesLimitBytes)
+			throw new Error(
+				`The Pages site with the Linux assets would exceed 1 GB (${size} bytes).`,
+			);
+		console.log(`Pages site with hosted Linux assets: ${size} bytes.`);
+	} else {
+		clearDirectory(temporaryDirectory);
+		copyDirectoryContents(sourceDirectory, temporaryDirectory);
+	}
 	configureGitIdentity(temporaryDirectory);
 	run("git", ["add", "-A"], { cwd: temporaryDirectory });
 
@@ -216,9 +269,19 @@ try {
 		capture: true,
 	});
 	if (changes) {
-		run("git", ["commit", "-m", "Deploy Memorall Pages"], {
-			cwd: temporaryDirectory,
-		});
+		run(
+			"git",
+			[
+				"commit",
+				"-m",
+				linuxAssetsOnly
+					? "Publish Linux sandbox assets"
+					: "Deploy Memorall Pages",
+			],
+			{
+				cwd: temporaryDirectory,
+			},
+		);
 	}
 
 	const commit = run("git", ["rev-parse", "HEAD"], {
@@ -232,17 +295,32 @@ try {
 		);
 	} else {
 		if (changes) {
-			run("git", ["push", remote, `${branch}:${branch}`, "--force"], {
-				cwd: temporaryDirectory,
-			});
+			run(
+				"git",
+				[
+					"push",
+					remote,
+					`${branch}:${branch}`,
+					...(linuxAssetsOnly ? [] : ["--force"]),
+				],
+				{
+					cwd: temporaryDirectory,
+				},
+			);
 		}
 		const repository = readRepository();
-		configurePagesSource(repository);
+		if (!linuxAssetsOnly) configurePagesSource(repository);
 		requestPagesBuild(repository);
 		console.log(`Waiting for the GitHub Pages build of ${commit}.`);
 		waitForPagesBuild(repository, commit);
-		console.log("Published landing and privacy pages at /memorall/.");
-		console.log("Published the web application at /memorall/studio/.");
+		if (linuxAssetsOnly) {
+			console.log(
+				"Published Linux sandbox assets at /memorall/studio/linux-sandbox/.",
+			);
+		} else {
+			console.log("Published landing and privacy pages at /memorall/.");
+			console.log("Published the web application at /memorall/studio/.");
+		}
 	}
 } finally {
 	rmSync(temporaryDirectory, { recursive: true, force: true });

@@ -68,11 +68,15 @@ function packageProgress(
 const apkFiles = linuxAssetFileSystem(
 	(
 		[...lock.packages, ...Object.values(lock.apps).flat()] as PackageEntry[]
-	).map(([, filename, size]) => [filename, size] as const),
+	).map(([, filename, size, sha256]) => [filename, size, sha256] as const),
 );
 
 export async function loadAlpineDisk(): Promise<BlockDevice> {
-	const bytes = await loadLinuxAsset(lock.distro.file, lock.distro.size);
+	const bytes = await loadLinuxAsset(
+		lock.distro.file,
+		lock.distro.size,
+		lock.distro.sha256,
+	);
 	return {
 		size: bytes.byteLength,
 		readOnly: true,
@@ -92,7 +96,9 @@ export const NODE_GUEST_HELPER = "/mnt/memorall/node-runtime.cjs";
 export const alpineToolMounts = {
 	"/mnt/memorall-apks": { fs: apkFiles, readOnly: true },
 	[bunMount]: {
-		fs: linuxAssetFileSystem([[bunArchive.file, bunArchive.size]]),
+		fs: linuxAssetFileSystem([
+			[bunArchive.file, bunArchive.size, bunArchive.sha256],
+		]),
 		readOnly: true,
 	},
 	"/mnt/memorall": {

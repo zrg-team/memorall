@@ -10,6 +10,9 @@ import {
 import { createReadStream, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import distribution from "../apps/web/unkernel-distribution.json" with {
+	type: "json",
+};
 
 export const unkernelCache = fileURLToPath(
 	new URL("../publish/.cache/unkernel-alpine", import.meta.url),
@@ -57,10 +60,24 @@ const debianFiles = new Map([
 	]),
 ]);
 
+const allFiles = new Map([...alpineFiles, ...debianFiles]);
+const bootFiles = new Set([
+	lock.distro.file,
+	...lock.packages.map(([, file]) => file),
+]);
+const hostedFiles = new Map(
+	[...allFiles].filter(
+		([file, { size }]) =>
+			!bootFiles.has(file) &&
+			size > distribution.extensionMaxBundledOptionalBytes,
+	),
+);
 const assetFiles = {
 	alpine: alpineFiles,
 	debian: debianFiles,
-	all: new Map([...alpineFiles, ...debianFiles]),
+	all: allFiles,
+	extension: new Map([...allFiles].filter(([file]) => !hostedFiles.has(file))),
+	"extension-hosted": hostedFiles,
 };
 
 export function unkernelAssetFiles(selection = "all") {
