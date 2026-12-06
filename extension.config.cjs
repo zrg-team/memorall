@@ -3,17 +3,31 @@ const { BannerPlugin, CopyRspackPlugin } = require("@rspack/core");
 const path = require("node:path");
 const alpine = require("./apps/web/unkernel-alpine.lock.json");
 const debian = require("./apps/web/unkernel-debian.lock.json");
+const {
+	extensionMaxBundledOptionalBytes,
+} = require("./apps/web/unkernel-distribution.json");
 
 const linuxCache = path.resolve(__dirname, "publish/.cache/unkernel-alpine");
-const linuxAssets = new Set([
+const bootFiles = new Set([
 	alpine.distro.file,
-	...Object.values(alpine.bun).map(({ file }) => file),
-	debian.distro.file,
-	...[...alpine.packages, ...Object.values(alpine.apps).flat()].map(
-		([, file]) => file,
-	),
-	...debian.packages.map(([file]) => file),
+	...alpine.packages.map(([, file]) => file),
 ]);
+const linuxAssets = new Set(
+	[
+		...[alpine.distro, debian.distro, ...Object.values(alpine.bun)].map(
+			({ file, size }) => [file, size],
+		),
+		...[...alpine.packages, ...Object.values(alpine.apps).flat()].map(
+			([, file, size]) => [file, size],
+		),
+		...debian.packages.map(([file, , size]) => [file, size]),
+	]
+		.filter(
+			([file, size]) =>
+				bootFiles.has(file) || size <= extensionMaxBundledOptionalBytes,
+		)
+		.map(([file]) => file),
+);
 const unkernelPackage = path.dirname(require.resolve("unkernel/package.json"));
 const unkernelAssets = (development) =>
 	new CopyRspackPlugin({

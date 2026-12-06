@@ -9,7 +9,7 @@ const root = new URL("../", import.meta.url);
 const file = (path) => fileURLToPath(new URL(path, root));
 const outDir = file("publish/.cache/unkernel-extension-worker");
 
-await prepareUnkernelAssets(unkernelCache);
+await prepareUnkernelAssets(unkernelCache, "extension");
 await build({
 	configFile: false,
 	root: file("."),

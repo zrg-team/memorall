@@ -122,6 +122,21 @@ load the unpacked artifact in the browser. Open **Runtime → Computer** in
 the extension. The Terminal and App Store use the extension's shared Linux
 guest. The extension packages the kernel, worker and pinned Linux assets.
 
+The extension bundles the base Alpine system and optional guest archives up
+to 6 MiB. Larger optional archives are
+downloaded from GitHub Pages on the first read for an install or launch, and
+checked against their pinned size and SHA-256 before the guest can use them.
+The default Web build stages the same files under `studio/linux-sandbox/`.
+
+To add just the large archives to the existing Pages site before shipping an
+extension that needs them, run the asset-only deployment. It updates the
+existing Pages branch with a fast-forward push and leaves the site files in place.
+
+```sh
+node tools/deploy-github-pages.mjs --linux-assets-only --dry-run
+node tools/deploy-github-pages.mjs --linux-assets-only
+```
+
 ### PWA and deployment tests
 
 `pwa.spec.ts` covers the installable/offline behaviour on top of that: the
