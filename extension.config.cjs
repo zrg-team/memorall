@@ -1,6 +1,42 @@
 const NodePolyfillPlugin = require("node-polyfill-webpack-plugin");
-const { BannerPlugin } = require("@rspack/core");
+const { BannerPlugin, CopyRspackPlugin } = require("@rspack/core");
 const path = require("node:path");
+const alpine = require("./apps/web/unkernel-alpine.lock.json");
+const debian = require("./apps/web/unkernel-debian.lock.json");
+
+const linuxCache = path.resolve(__dirname, "publish/.cache/unkernel-alpine");
+const linuxAssets = new Set([
+	alpine.distro.file,
+	...Object.values(alpine.bun).map(({ file }) => file),
+	debian.distro.file,
+	...[...alpine.packages, ...Object.values(alpine.apps).flat()].map(
+		([, file]) => file,
+	),
+	...debian.packages.map(([file]) => file),
+]);
+const unkernelPackage = path.dirname(require.resolve("unkernel/package.json"));
+const unkernelAssets = (development) =>
+	new CopyRspackPlugin({
+		patterns: [
+			{
+				from: path.resolve(
+					__dirname,
+					"publish/.cache/unkernel-extension-worker",
+				),
+				to: "linux-worker",
+			},
+			...(development
+				? [...linuxAssets].map((file) => ({
+						from: path.join(linuxCache, file),
+						to: `linux-sandbox/${file}`,
+					}))
+				: []),
+			...["LICENSE", "LICENSE-MIT", "THIRD-PARTY.md"].map((file) => ({
+				from: path.join(unkernelPackage, file),
+				to: `licenses/unkernel/${file}`,
+			})),
+		],
+	});
 
 // Extension pages cannot execute CommonJS `require` calls. Extension.js 4 is
 // permissive by default and externalizes unresolved bare CommonJS imports,
@@ -154,6 +190,7 @@ module.exports = {
 		},
 		plugins: [
 			...(config.plugins ?? []),
+			unkernelAssets(config.mode === "development"),
 			// SheetJS and PostCSS contain guarded optional CommonJS requests. Rspack
 			// preserves the three false-valued browser remaps below even when normal
 			// externals are disabled. Supply the browser-field semantics ({}) before

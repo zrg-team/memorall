@@ -106,7 +106,7 @@ export interface BrowserCommandPort {
 	subscribeEvents?(listener: (message: unknown) => void): () => void;
 }
 
-/** Native sandbox transport. Implementations never execute requests on the host. */
+/** Isolated sandbox transport. Guest commands never execute on the host. */
 export interface SandboxRuntimePort {
 	request<T>(
 		operation: string,
@@ -329,6 +329,7 @@ export interface PlatformComposition {
 	runtimeDiagnostics: RuntimeDiagnosticsPort;
 	browserCommands: BrowserCommandPort;
 	sandboxRuntime?: SandboxRuntimePort;
+	browserSandboxRuntime?: SandboxRuntimePort;
 	browserAutomation?: BrowserAutomationControl;
 	/** Undefined where the platform needs no permission to call out. */
 	hostAccess?: HostAccessPort;

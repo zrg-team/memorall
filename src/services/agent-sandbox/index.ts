@@ -16,6 +16,7 @@ import {
 	DESKTOP_VM_CAPABILITIES,
 	DESKTOP_VM_PROVIDER_ID,
 } from "./desktop-vm-capabilities";
+import { WEB_LINUX_CAPABILITIES } from "./web-linux-capabilities";
 
 export * from "./browser-sandbox-provider";
 export * from "./provider-registry";
@@ -39,20 +40,18 @@ export const createAgentSandboxService = (
 ): IAgentSandboxService => {
 	const cached = serviceCache.get(containerService);
 	if (cached) return cached;
+	const options = platform.sandboxRuntime
+		? { id: DESKTOP_VM_PROVIDER_ID, capabilities: DESKTOP_VM_CAPABILITIES }
+		: platform.browserSandboxRuntime
+			? { id: "web-linux", capabilities: WEB_LINUX_CAPABILITIES }
+			: { id: BROWSER_SANDBOX_PROVIDER_ID };
 	const providers = new SandboxProviderRegistry().register(
-		new BrowserSandboxProvider(
-			containerService,
-			platform.sandboxRuntime
-				? { id: DESKTOP_VM_PROVIDER_ID, capabilities: DESKTOP_VM_CAPABILITIES }
-				: {},
-		),
+		new BrowserSandboxProvider(containerService, options),
 	);
 	const service = new SandboxManager(
 		providers,
 		{
-			providerId: platform.sandboxRuntime
-				? DESKTOP_VM_PROVIDER_ID
-				: BROWSER_SANDBOX_PROVIDER_ID,
+			providerId: options.id,
 			sessionPolicy: "reuse-conversation",
 		},
 		createBrowserPlatform({ runtime: "extension-worker" }),

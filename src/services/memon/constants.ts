@@ -1,5 +1,10 @@
 import type { SandboxToolName } from "@memorall/agent-harness-flows/tools/agent-sandbox/profiles";
 import type { MediaCategory } from "@/services/llm/interfaces/model-category";
+import {
+	isLinuxApp,
+	LINUX_APPS,
+	type LinuxApp,
+} from "@/services/sandbox-container/linux-apps";
 import type { HostedAppId } from "./apps/hosted/catalog";
 
 export const MEMON_STEP_NAME = "memon-feature" as const;
@@ -88,12 +93,21 @@ export const MEMON_BUILTIN_APPS = [
 	"fx",
 	"video",
 ] as const;
-export type MemonBuiltinApp = (typeof MEMON_BUILTIN_APPS)[number];
+export type MemonLinuxApp = LinuxApp;
+export const isMemonLinuxApp = isLinuxApp;
+export const MEMON_LINUX_APPS = Object.fromEntries(
+	Object.entries(LINUX_APPS).map(([app, { title }]) => [app, title]),
+) as Readonly<Record<MemonLinuxApp, string>>;
+export type MemonBuiltinApp =
+	| (typeof MEMON_BUILTIN_APPS)[number]
+	| MemonLinuxApp
+	| "appStore";
 
 /**
  * Editor, Viewer and the hosted apps (Spreadsheet, Documents, Presentation,
  * Whiteboard, PDF) come with Files. Built-in apps are always there, except
- * pi code and fx, which the agent's settings can turn off.
+ * pi code and fx, which the agent's settings can turn off, and the Linux apps,
+ * which use the Web Linux Terminal.
  */
 export type MemonWindowApp =
 	| MemonAppId

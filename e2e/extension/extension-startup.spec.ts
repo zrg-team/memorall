@@ -83,7 +83,7 @@ test.beforeAll(async () => {
 
 	profilePath = mkdtempSync(join(tmpdir(), "memorall-extension-e2e-"));
 	context = await chromium.launchPersistentContext(profilePath, {
-		headless: false,
+		headless: process.env.MEMORALL_EXTENSION_E2E_HEADLESS === "1",
 		args: [
 			`--disable-extensions-except=${extensionPath}`,
 			`--load-extension=${extensionPath}`,
@@ -132,6 +132,170 @@ test(`loads the unpacked ${artifactMode} Manifest V3 artifact`, async () => {
 	expect(extensionOrigin).toMatch(/^chrome-extension:\/\/[a-z]+$/);
 });
 
+test("opens the default Linux Terminal and Store in the extension", async () => {
+	// XPaint brings the X11 packages and the Debian root on first install.
+	test.setTimeout(600_000);
+	const page = await context.newPage();
+	try {
+		await page.addInitScript(() => {
+			if (window === window.top)
+				localStorage.setItem("memorall-copilot-completed", "true");
+		});
+		await page.goto(`${extensionOrigin}/options/index.html`);
+		await page.evaluate(async () => {
+			const id = crypto.randomUUID();
+			const job = {
+				id,
+				jobType: "memon-operation",
+				status: "pending",
+				createdAt: new Date().toISOString(),
+				progress: [],
+				payload: { operation: "machine.start", payload: { key: id } },
+			};
+			let receive: (message: {
+				type?: string;
+				jobId?: string;
+				result?: { status?: string; error?: string };
+			}) => void;
+			const result = new Promise<void>((resolve, reject) => {
+				receive = (message) => {
+					if (message.type !== "JOB_COMPLETED" || message.jobId !== id) return;
+					if (message.result?.status === "completed") resolve();
+					else
+						reject(new Error(message.result?.error ?? "MemonOS start failed"));
+				};
+				chrome.runtime.onMessage.addListener(receive);
+			});
+			try {
+				const deadline = Date.now() + 90_000;
+				for (;;) {
+					const accepted = await chrome.runtime
+						.sendMessage({
+							type: "JOB_ENQUEUED",
+							target: "offscreen",
+							sender: "popup",
+							timestamp: Date.now(),
+							jobId: id,
+							job,
+						})
+						.catch(() => undefined);
+					if (accepted?.accepted) break;
+					if (Date.now() > deadline)
+						throw new Error("The extension runtime did not start");
+					await new Promise((resolve) => setTimeout(resolve, 500));
+				}
+				await result;
+			} finally {
+				chrome.runtime.onMessage.removeListener(receive!);
+			}
+		});
+		await page.evaluate(() => {
+			history.pushState(null, "", "/runtime");
+			window.dispatchEvent(new PopStateEvent("popstate"));
+		});
+		await expect(
+			page.getByRole("heading", { name: "Runtime", exact: true }),
+		).toBeVisible();
+		await page.getByRole("tab", { name: "Computer" }).click();
+		const dock = page.getByTestId("memon-taskbar");
+		await dock.getByRole("button", { name: "Terminal", exact: true }).click();
+		const terminal = page.getByRole("group", { name: /^Terminal/ });
+		const screen = terminal.getByTestId("memon-terminal-screen");
+		await expect(screen).toHaveAttribute("aria-disabled", "false");
+		await screen.locator("textarea").focus();
+		await page.keyboard.type("uname -sm");
+		await page.keyboard.press("Enter");
+		await expect(terminal.locator(".xterm-rows")).toContainText(
+			"Linux aarch64",
+		);
+		await terminal.getByRole("button", { name: "Close" }).click();
+
+		await dock.getByRole("button", { name: "App Store", exact: true }).click();
+		const store = page.getByRole("group", { name: "App Store", exact: true });
+		await expect(store.getByRole("link")).toHaveCount(0);
+		await expect(
+			store.getByRole("article", { name: "Steam", exact: true }),
+		).toHaveCount(0);
+		const lua = store.getByRole("article", { name: "Lua", exact: true });
+		await lua.getByRole("button", { name: "Install", exact: true }).click();
+		await expect(
+			lua.getByRole("button", { name: "Open", exact: true }),
+		).toBeVisible();
+		await expect(page.getByTestId("memon-desktop-app-lua")).toBeAttached();
+		await dock.getByRole("button", { name: "Lua", exact: true }).click();
+		const languageWindow = page.getByRole("group", {
+			name: "Lua",
+			exact: true,
+		});
+		const language = languageWindow.getByTestId("memon-linux-terminal-lua");
+		const languageRows = language.locator(".xterm-rows");
+		await expect(languageRows).toContainText(/Lua 5\.4/);
+		await language.locator("textarea").focus();
+		await page.keyboard.type("print(6 * 7)");
+		await page.keyboard.press("Enter");
+		await expect(languageRows).toContainText("42");
+		await languageWindow.getByRole("button", { name: "Close" }).click();
+		if (!(await store.isVisible()))
+			await dock.getByRole("button", { name: /^App Store/ }).click();
+
+		const card = store.getByRole("article", { name: "Git", exact: true });
+		await card.getByRole("button", { name: "Install", exact: true }).click();
+		await expect(
+			card.getByRole("button", { name: "Open", exact: true }),
+		).toBeVisible();
+		await expect(page.getByTestId("memon-desktop-app-git")).toBeAttached();
+		await dock.getByRole("button", { name: "Git", exact: true }).click();
+		const git = page.getByTestId("memon-linux-terminal-git");
+		await expect(git.locator(".xterm-rows")).toContainText("git version");
+		await page
+			.getByRole("group", { name: "Git", exact: true })
+			.getByRole("button", { name: "Close" })
+			.click();
+		if (!(await store.isVisible()))
+			await dock
+				.getByRole("button", { name: "App Store", exact: true })
+				.click();
+
+		for (const name of [
+			"Dillo",
+			"Firefox",
+			"Chromium",
+			"Ladybird",
+			"Docker",
+			"Claude Code",
+		])
+			await expect(
+				store.getByRole("article", { name, exact: true }),
+			).toHaveCount(0);
+		const graphical = store.getByRole("article", {
+			name: "XPaint",
+			exact: true,
+		});
+		await graphical
+			.getByRole("button", { name: "Install", exact: true })
+			.click();
+		await expect(
+			graphical.getByRole("button", { name: "Open", exact: true }),
+		).toBeVisible({ timeout: 300_000 });
+		await expect(page.getByTestId("memon-desktop-app-xpaint")).toBeAttached();
+		await dock.getByRole("button", { name: "XPaint", exact: true }).click();
+		const display = page
+			.getByRole("group", { name: "XPaint", exact: true })
+			.locator('canvas[aria-label="XPaint display"]:not([hidden])');
+		await expect(display).toBeVisible({ timeout: 150_000 });
+		await expect
+			.poll(() =>
+				display.evaluate((canvas: HTMLCanvasElement) => {
+					const { width, height } = canvas.getBoundingClientRect();
+					return Math.abs(width / height - canvas.width / canvas.height);
+				}),
+			)
+			.toBeLessThan(0.01);
+	} finally {
+		await page.close();
+	}
+});
+
 test.afterAll(async () => {
 	await context?.close();
 	if (fixtureServer) {
@@ -151,7 +315,12 @@ test.afterAll(async () => {
 				`Refusing to remove an unexpected test profile: ${resolvedProfile}`,
 			);
 		}
-		rmSync(resolvedProfile, { recursive: true, force: true });
+		rmSync(resolvedProfile, {
+			recursive: true,
+			force: true,
+			maxRetries: 12,
+			retryDelay: 200,
+		});
 	}
 });
 

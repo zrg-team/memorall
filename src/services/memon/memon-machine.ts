@@ -1,4 +1,8 @@
 import { validateCronExpression } from "@/services/cron-jobs/cron-expression";
+import {
+	isLinuxAppEnabled,
+	linuxAppValues,
+} from "@/services/sandbox-container/linux-apps";
 import type { SkillChange } from "@/services/skill-events";
 import type {
 	FolderZip,
@@ -39,6 +43,9 @@ import {
 	MEMON_AGENT_TURN_CEILING_MS,
 	MEMON_APP_IDS,
 	MEMON_BUILTIN_APPS,
+	MEMON_LINUX_APPS,
+	type MemonLinuxApp,
+	isMemonLinuxApp,
 	MEMON_GUEST_HOME,
 	MEMON_STUDIO_EXTENSION,
 	MEMON_TASKS_EXTENSION,
@@ -313,6 +320,14 @@ export interface MemonHomePort {
 export interface MemonPorts {
 	/** Native VM warm-up runs alongside desktop preparation. */
 	sandbox?: { start(): Promise<void> };
+	/** The Terminal's guest can install Linux apps. */
+	linuxApps?: {
+		/** `onProgress`: 0 to 1, or null while the install has no measure. */
+		install(
+			app: MemonLinuxApp,
+			onProgress?: (progress: number | null) => void,
+		): Promise<void>;
+	};
 	browser: MemonBrowserPort;
 	/** Pages of servers started in the Terminal, shown in the window. */
 	embedded?: MemonEmbeddedPort;
@@ -350,9 +365,17 @@ const DEFAULT_LAYOUT: Record<
 	MemonWindowApp,
 	Pick<MemonWindowState, "x" | "y" | "w" | "h">
 > = {
+	...linuxAppValues({
+		x11: { x: 0.12, y: 0.05, w: 0.8, h: 0.88 },
+		terminal: { x: 0.12, y: 0.08, w: 0.75, h: 0.82 },
+		framebuffer: { x: 0.16, y: 0.09, w: 0.67, h: 0.8 },
+		service: { x: 0.34, y: 0.12, w: 0.56, h: 0.66 },
+	}),
 	browser: { x: 0.08, y: 0.04, w: 0.6, h: 0.84 },
 	files: { x: 0.53, y: 0.06, w: 0.44, h: 0.5 },
 	terminal: { x: 0.27, y: 0.5, w: 0.66, h: 0.46 },
+	dillo: { x: 0.07, y: 0.06, w: 0.78, h: 0.87 },
+	appStore: { x: 0.08, y: 0.06, w: 0.84, h: 0.86 },
 	editor: { x: 0.37, y: 0.05, w: 0.56, h: 0.6 },
 	viewer: { x: 0.2, y: 0.04, w: 0.62, h: 0.86 },
 	tasks: { x: 0.6, y: 0.04, w: 0.38, h: 0.8 },
@@ -368,13 +391,17 @@ const DEFAULT_LAYOUT: Record<
 	...forHostedApps({ x: 0.05, y: 0.03, w: 0.84, h: 0.9 }),
 };
 /** The app each window needs turned on; built-in apps need none. */
-const APP_OF_WINDOW: Record<MemonWindowApp, MemonAppId | null> = {
+const APP_OF_WINDOW: Record<
+	Exclude<MemonWindowApp, MemonLinuxApp>,
+	MemonAppId | null
+> = {
 	...forHostedApps<MemonAppId | null>("files"),
 	browser: "browser",
 	files: "files",
 	editor: "files",
 	viewer: "files",
 	terminal: "terminal",
+	appStore: "terminal",
 	tasks: "tasks",
 	visualize: "visualize",
 	scheduler: null,
@@ -389,6 +416,8 @@ const APP_OF_WINDOW: Record<MemonWindowApp, MemonAppId | null> = {
 const FX_TURNED_OFF =
 	"fx is turned off for this agent. The user can turn it on in MemonOS Bot settings.";
 /** Extracted text kept for the agent; a very long PDF is cut here. */
+const MEMON_LINUX_APP_IDS = Object.keys(MEMON_LINUX_APPS) as MemonLinuxApp[];
+const LINUX_APP_DISABLED = "This Linux app is disabled.";
 const MAX_VIEWER_TEXT_CHARS = 60_000;
 const MAX_USER_CHANGES = 12;
 const MAX_STUDIO_RUNS = 20;
@@ -628,6 +657,9 @@ export class MemonMachine {
 	private unsubscribeFiles: (() => void) | undefined;
 	private filesRefreshTimer: ReturnType<typeof setTimeout> | undefined;
 	private desktopEntries: MemonFileEntry[] = [];
+	private installedLinuxApps: MemonLinuxApp[] = [];
+	/** Installs under way: progress in whole percent, or null with no measure. */
+	private readonly linuxAppInstalls = new Map<MemonLinuxApp, number | null>();
 	private unsubscribeDesktop: (() => void) | undefined;
 	private desktopRefreshTimer: ReturnType<typeof setTimeout> | undefined;
 	lastActiveAt = Date.now();
@@ -753,6 +785,10 @@ export class MemonMachine {
 		if (pi) void this.closeWindow(pi.id);
 		const fx = config.fx ? undefined : this.windowFor("fx");
 		if (fx) void this.closeWindow(fx.id);
+		if (!config.apps.terminal)
+			for (const window of [...this.windows])
+				if (window.app === "appStore" || isMemonLinuxApp(window.app))
+					void this.closeWindow(window.id);
 		this.changed();
 	}
 
@@ -1076,8 +1112,14 @@ export class MemonMachine {
 	}
 
 	openWindow(app: MemonWindowApp): MemonWindowState {
-		const required = APP_OF_WINDOW[app];
+		if ((app === "appStore" || isMemonLinuxApp(app)) && !this.ports.linuxApps)
+			throw new Error("This app requires the MemonOS Linux environment.");
+		const required = isMemonLinuxApp(app) ? "terminal" : APP_OF_WINDOW[app];
 		if (required) this.requireApp(required);
+		if (isMemonLinuxApp(app) && !isLinuxAppEnabled(app))
+			throw new Error(LINUX_APP_DISABLED);
+		if (isMemonLinuxApp(app) && !this.installedLinuxApps.includes(app))
+			throw new Error("Install this app from the App Store first.");
 		if (app === "pi" && !this.config.piCode) {
 			throw new Error(
 				"pi code is turned off for this agent. The user can turn it on in MemonOS Bot settings.",
@@ -1836,7 +1878,11 @@ export class MemonMachine {
 		await migrateMemonHomeFiles(this.ports.files, home);
 		await loadMemonDesktopFiles(this.ports.files, home);
 		if (home !== this.homeDir) return;
-		await Promise.all([this.loadTasks(), this.loadHistory()]);
+		await Promise.all([
+			this.loadTasks(),
+			this.loadHistory(),
+			this.loadInstalledLinuxApps(),
+		]);
 		await this.refreshDesktop();
 		this.unsubscribeDesktop ??= this.ports.files.subscribe(() => {
 			if (this.desktopRefreshTimer) clearTimeout(this.desktopRefreshTimer);
@@ -1845,8 +1891,54 @@ export class MemonMachine {
 				void this.refreshDesktop();
 				void this.loadTasks();
 				void this.loadHistory();
+				void this.loadInstalledLinuxApps();
 			}, 300);
 		});
+	}
+
+	private async loadInstalledLinuxApps() {
+		const linuxApps = this.ports.linuxApps;
+		if (!linuxApps) return;
+		const home = this.homeDir;
+		const offered = MEMON_LINUX_APP_IDS.filter(isLinuxAppEnabled);
+		const present = await Promise.all(
+			offered.map((app) =>
+				this.ports.files.exists(`${home}/.memon-app-${app}`),
+			),
+		);
+		const installed = offered.filter((_, index) => present[index]);
+		if (
+			home !== this.homeDir ||
+			installed.join() === this.installedLinuxApps.join()
+		)
+			return;
+		this.installedLinuxApps = installed;
+		this.changed();
+	}
+
+	async installLinuxApp(app: MemonLinuxApp): Promise<void> {
+		if (!isMemonLinuxApp(app) || !this.ports.linuxApps)
+			throw new Error("This app is unavailable here.");
+		if (!isLinuxAppEnabled(app)) throw new Error(LINUX_APP_DISABLED);
+		this.requireApp("terminal");
+		const path = `${this.homeDir}/.memon-app-${app}`;
+		const update = (progress: number | null) => {
+			if (!this.linuxAppInstalls.has(app)) return;
+			const percent = progress === null ? null : Math.floor(progress * 100);
+			if (this.linuxAppInstalls.get(app) === percent) return;
+			this.linuxAppInstalls.set(app, percent);
+			this.changed();
+		};
+		this.linuxAppInstalls.set(app, null);
+		this.changed();
+		try {
+			await this.ports.linuxApps.install(app, update);
+			await this.ports.files.write(path, "installed\n");
+			await this.loadInstalledLinuxApps();
+		} finally {
+			this.linuxAppInstalls.delete(app);
+			this.changed();
+		}
 	}
 
 	/** The agent using the computer, if any. */
@@ -1871,6 +1963,7 @@ export class MemonMachine {
 			)
 				this.filesCwd = home;
 			this.tasksPath = null;
+			this.installedLinuxApps = [];
 		}
 		this.homeDir = home;
 		this.terminal.changeHome(previous, home, follow);
@@ -3478,12 +3571,19 @@ export class MemonMachine {
 
 	/** The built-in apps on this computer: pi code and fx only while they are on. */
 	private builtInApps(): MemonBuiltinApp[] {
-		return MEMON_BUILTIN_APPS.filter(
+		const apps: MemonBuiltinApp[] = MEMON_BUILTIN_APPS.filter(
 			(app) =>
 				(app !== "pi" || this.config.piCode) &&
 				(app !== "fx" || this.config.fx) &&
 				(app !== "video" || this.config.apps.files),
 		);
+		if (
+			this.ports.linuxApps &&
+			this.config.apps.terminal &&
+			this.terminal.availability.available
+		)
+			apps.push("appStore", ...this.installedLinuxApps);
+		return apps;
 	}
 
 	private apps(): MemonAppAvailability[] {
@@ -3507,6 +3607,9 @@ export class MemonMachine {
 			status: this.status,
 			apps: this.apps(),
 			builtInApps: this.builtInApps(),
+			installedLinuxApps: [...this.installedLinuxApps],
+			installingLinuxApps: Object.fromEntries(this.linuxAppInstalls),
+			availableLinuxApps: MEMON_LINUX_APP_IDS.filter(isLinuxAppEnabled),
 			hostedApps: this.hosted.knownApps(),
 			hosted: this.hosted.snapshot(),
 			windows: this.windows.map((window) => ({ ...window })),

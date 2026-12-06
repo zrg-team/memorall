@@ -78,6 +78,8 @@ import type { MemonFileEntry, MemonSchedule } from "./types";
 /** Page outline budget; the screen adds window chrome around it. */
 const OUTLINE_MAX_CHARS = 5_000;
 const OPEN_TIMEOUT_MS = 20_000;
+/** How often an App Store install's progress is read from the Linux guest. */
+const LINUX_INSTALL_POLL_MS = 750;
 
 const browserAvailability = (): MemonAvailability => {
 	if (platform.environment === "extension") return { available: true };
@@ -699,6 +701,46 @@ export const createMemonPorts = (
 	const skills = overrides.skills ?? createMemonSkillsPort();
 	const nativeRuntime = platform.sandboxRuntime;
 	return {
+		linuxApps:
+			overrides.linuxApps ??
+			(platform.browserSandboxRuntime
+				? {
+						async install(app, onProgress) {
+							const { SandboxContainerServiceMain } = await import(
+								"@/services/sandbox-container/sandbox-container-service-main"
+							);
+							const sandbox = SandboxContainerServiceMain.getInstance();
+							const installing = sandbox.request(
+								"linuxApps.install",
+								{ app },
+								600_000,
+							);
+							let settled = false;
+							const finished = installing.then(
+								() => {
+									settled = true;
+								},
+								() => {
+									settled = true;
+								},
+							);
+							while (onProgress && !settled) {
+								await Promise.race([
+									finished,
+									new Promise((resolve) =>
+										setTimeout(resolve, LINUX_INSTALL_POLL_MS),
+									),
+								]);
+								if (settled) break;
+								const state = await sandbox
+									.request("linuxApps.installProgress", { app }, 10_000)
+									.catch(() => undefined);
+								if (state && !settled) onProgress(state.progress);
+							}
+							await installing;
+						},
+					}
+				: undefined),
 		sandbox:
 			overrides.sandbox ??
 			(nativeRuntime

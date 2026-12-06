@@ -255,6 +255,18 @@ const noteRename = (original, from, to) => {
 	scheduleNotice();
 };
 
+/** Record changes made through a mounted filesystem's native API. */
+export const recordMountedFileChange = (vfs, change) => {
+	if (state.applying || change.type === "setattr") return;
+	if (change.type === "rename" && change.to) {
+		noteRename(originalOf(vfs), change.path, change.to);
+		return;
+	}
+	noteGitignore(change.path);
+	state.stubs.delete(change.path);
+	markDirty(change.path);
+};
+
 // ── Capture ─────────────────────────────────────────────────────────────────
 
 const statWithSize = (stats, size) => ({
@@ -282,6 +294,8 @@ export const installSyncCapture = (vfs) => {
 		rmdirSync: bind("rmdirSync"),
 		renameSync: bind("renameSync"),
 		readFileSync: bind("readFileSync"),
+		readlinkSync: bind("readlinkSync"),
+		symlinkSync: bind("symlinkSync"),
 		statSync: bind("statSync"),
 		lstatSync: bind("lstatSync"),
 		existsSync: bind("existsSync"),
@@ -436,6 +450,7 @@ export const collectSyncBatch = (vfs) => {
 		paths.add(path);
 		if (deletedRoots.some((root) => isWithin(path, root))) continue;
 		const stats = statOrNull(original, path);
+		if (stats?.isSymbolicLink?.()) continue;
 		const hostFile = state.hostFiles.has(path);
 		const hostDir = state.hostDirs.has(path);
 		if (!stats) {
@@ -682,12 +697,14 @@ export const packLocalTree = (vfs, inputRoot) => {
 			const child = relative ? `${relative}/${name}` : name;
 			const childStats = statOrNull(original, path);
 			if (!childStats) continue;
-			if (childStats.isDirectory()) {
-				entries.push({ path: child, dir: true });
+			if (childStats.isSymbolicLink?.() && original.readlinkSync) {
+				entries.push({ path: child, link: original.readlinkSync(path) });
+			} else if (childStats.isDirectory()) {
+				entries.push({ path: child, dir: true, mode: childStats.mode });
 				walk(path, child);
 			} else {
 				const bytes = original.readFileSync(path);
-				entries.push({ path: child, offset: total, length: bytes.byteLength });
+				entries.push({ path: child, offset: total, length: bytes.byteLength, mode: childStats.mode });
 				contents.push(bytes);
 				total += bytes.byteLength;
 			}
@@ -698,7 +715,7 @@ export const packLocalTree = (vfs, inputRoot) => {
 	const view = new Uint8Array(buffer);
 	let index = 0;
 	for (const entry of entries) {
-		if (entry.dir) continue;
+		if (entry.dir || entry.link !== undefined) continue;
 		view.set(contents[index], entry.offset);
 		index += 1;
 	}
@@ -720,12 +737,17 @@ export const restoreLocalTree = (vfs, pack) => {
 		for (const entry of pack.entries ?? []) {
 			const path = `${root}/${entry.path}`;
 			if (entry.dir) {
-				original.mkdirSync(path, { recursive: true });
+				original.mkdirSync(path, { recursive: true, mode: entry.mode });
+			} else if (typeof entry.link === "string") {
+				if (!original.symlinkSync) continue;
+				ensureParent(original, path);
+				original.symlinkSync(entry.link, path);
 			} else {
 				ensureParent(original, path);
 				original.writeFileSync(
 					path,
 					bytes.slice(entry.offset, entry.offset + entry.length),
+					{ mode: entry.mode },
 				);
 			}
 		}

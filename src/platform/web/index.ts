@@ -8,6 +8,16 @@ import { WindowExternalLinkPort } from "../core/window-external-link-port";
 import { UnavailableRuntimeDiagnostics } from "../core/unavailable-runtime-diagnostics";
 import { UnavailableBrowserCommandPort } from "../core/unavailable-browser-command-port";
 import { hasOriginPrivateFileSystem } from "../core/origin-private-file-system";
+import { BrowserSandboxRuntime } from "../browser-sandbox/sandbox-runtime";
+
+const browserSandboxRuntime = new BrowserSandboxRuntime(
+	() =>
+		new Worker(
+			new URL("../browser-sandbox/sandbox-runtime.worker.ts", import.meta.url),
+			{ type: "module", name: "memorall-linux-sandbox" },
+		),
+	() => `${import.meta.env.BASE_URL}sandbox-linux/preview-sw.js`,
+);
 
 export const platform: PlatformComposition = {
 	environment: "web",
@@ -67,5 +77,6 @@ export const platform: PlatformComposition = {
 	externalLinks: new WindowExternalLinkPort(),
 	runtimeDiagnostics: new UnavailableRuntimeDiagnostics(),
 	browserCommands: new UnavailableBrowserCommandPort(),
+	browserSandboxRuntime,
 	lifecycle: noopLifecyclePort,
 };

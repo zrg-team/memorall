@@ -192,12 +192,18 @@ async function serveDocument(request, isShellDocument) {
  * long as this build lives, leaving an already-fixed script broken. Serve the
  * cached copy for speed, then refresh it in the background: staleness is bounded
  * to a single load, offline still works, and no request waits on the network.
+ *
+ * The Linux sandbox disk and packages are pinned by the lock files compiled
+ * into this build, so they cannot change while it lives. Refreshing them would
+ * download each one again, up to hundreds of MB, every time the guest boots.
  */
+const IMMUTABLE_PREFIXES = ["assets/", "linux-sandbox/"];
+
 async function serveAsset(request, relativePath) {
 	const cache = await caches.open(CACHE_NAME);
 	const cached = await cache.match(request);
 	if (cached) {
-		if (!relativePath.startsWith("assets/")) {
+		if (!IMMUTABLE_PREFIXES.some((prefix) => relativePath.startsWith(prefix))) {
 			void refresh(cache, request);
 		}
 		return cached;

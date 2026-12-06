@@ -13291,6 +13291,7 @@ __metadata:
     tailwindcss-animate: "npm:^1.0.7"
     three: "npm:0.185.1"
     typescript: "npm:@typescript/typescript6@6.0.2"
+    unkernel: "npm:0.3.0-261129-61519ce"
     url: "npm:^0.11.4"
     use-stick-to-bottom: "npm:1.1.6"
     util: "npm:0.12.5"
@@ -17852,6 +17853,15 @@ __metadata:
   version: 2.0.1
   resolution: "universalify@npm:2.0.1"
   checksum: 10c0/73e8ee3809041ca8b818efb141801a1004e3fc0002727f1531f4de613ea281b494a40909596dae4a042a4fb6cd385af5d4db2e137b1362e0e91384b828effd3a
+  languageName: node
+  linkType: hard
+
+"unkernel@npm:0.3.0-261129-61519ce":
+  version: 0.3.0-261129-61519ce
+  resolution: "unkernel@npm:0.3.0-261129-61519ce"
+  bin:
+    unkernel: dist/cli.mjs
+  checksum: 10c0/2966623d116c79b819f685803d411207a156858448d27bcf1f488103f84c001cc32d2f42c36b9db849dabb3a04916d4ff0c5da3aeb044094951e276999436738
   languageName: node
   linkType: hard
 

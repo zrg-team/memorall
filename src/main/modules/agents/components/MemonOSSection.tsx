@@ -55,7 +55,7 @@ const APP_ICONS: Record<
 };
 
 const BUILTIN_ICONS: Record<
-	MemonBuiltinApp,
+	(typeof MEMON_BUILTIN_APPS)[number],
 	React.ComponentType<{ size?: number; className?: string }>
 > = {
 	scheduler: CalendarClock,

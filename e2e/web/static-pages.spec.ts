@@ -59,41 +59,15 @@ test("serves the production app and every first-party asset below the Pages path
 	const sandboxRuntime = await request.get(
 		`${applicationPath}sandbox/runtime/shared.js`,
 	);
-	expect(sandboxRuntime.status()).toBe(200);
-	const sandboxRuntimeSource = await sandboxRuntime.text();
-	expect(sandboxRuntimeSource).toContain("new URL(self.location.href)");
-	expect(sandboxRuntimeSource).toContain(
-		'const sandboxRootMarker = "/sandbox/";',
+	expect(sandboxRuntime.status()).toBe(404);
+	const alpine = await request.head(
+		`${applicationPath}linux-sandbox/alpine.erofs`,
 	);
-	expect(sandboxRuntimeSource).not.toContain(
-		"normalizedPath}`,import.meta.url",
+	expect(alpine.status()).toBe(200);
+	const htmlArtifact = await request.get(
+		`${applicationPath}sandbox/pages/html-artifact.html`,
 	);
-	expect(sandboxRuntimeSource).not.toContain("new URL(`/sandbox/");
-	const almostnodeRuntime = await request.get(
-		`${applicationPath}sandbox/vendors/almostnode.bundle.js`,
-	);
-	expect(almostnodeRuntime.status()).toBe(200);
-	const almostnodeSource = await almostnodeRuntime.text();
-	for (const localRuntime of [
-		"./react.mjs",
-		"./react-dom.mjs",
-		"./react-jsx-runtime.mjs",
-		"./react-refresh-runtime.mjs",
-		"./rollup-browser.mjs",
-		"./esbuild.wasm",
-		"./remote-modules-disabled.mjs#",
-	]) {
-		expect(almostnodeSource).toContain(localRuntime);
-	}
-	expect(almostnodeSource).not.toContain('"/sandbox/vendors/');
-	expect(almostnodeSource).not.toContain('"/vendors/artifacts/');
-	expect(almostnodeSource).not.toContain("https://esm.sh/");
-	expect(almostnodeSource).not.toContain("https://unpkg.com/");
-	expect(almostnodeSource).not.toContain("process.env.NODE_DEBUG");
-	const sandboxBundle = await request.get(
-		`${applicationPath}sandbox/vendors/react.mjs`,
-	);
-	expect(sandboxBundle.status()).toBe(200);
+	expect(htmlArtifact.status()).toBe(200);
 	const projectRoot = await request.get("/memorall/");
 	expect(projectRoot.status()).toBe(200);
 	expect(await projectRoot.text()).toContain(
