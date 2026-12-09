@@ -5,21 +5,31 @@ import type {
 import { toolRegistry } from "@memorall/agent-harness-flows/registries/tool-registry";
 import z from "zod";
 import { MEMON_OPEN_TOOL } from "@/services/memon/constants";
+import {
+	isLinuxApp,
+	LINUX_APPS,
+	type LinuxApp,
+} from "@/services/sandbox-container/linux-apps";
 import { runMemonTool } from "./memon-tool-utils";
+
+/** A Linux app by its id ("node") or its title ("Node.js"). */
+const linuxAppNamed = (name: string): LinuxApp | undefined => {
+	const given = name.trim();
+	if (isLinuxApp(given)) return given;
+	const wanted = given.toLowerCase();
+	if (isLinuxApp(wanted)) return wanted;
+	return (Object.keys(LINUX_APPS) as LinuxApp[]).find(
+		(app) => LINUX_APPS[app].title.toLowerCase() === wanted,
+	);
+};
 
 const schema = z
 	.object({
 		app: z
-			.enum([
-				"browser",
-				"files",
-				"editor",
-				"terminal",
-				"tasks",
-				"visualize",
-				"video",
-			])
-			.describe("The app to open or bring to the front."),
+			.string()
+			.describe(
+				'The app to open or bring to the front: "browser", "files", "editor", "terminal", "tasks", "visualize", "video", "appStore" (installs Linux apps), or an installed Linux app by name, such as "node", "bun", "python", "rust", "postgres". A Linux terminal app runs while its window is open; memon_act types into it by its l ref.',
+			),
 		url: z
 			.string()
 			.optional()
@@ -114,6 +124,21 @@ export const createMemonOpenTool: ToolFactory<Input> = (): Tool<Input> => ({
 						if (!input.exportMp4) return `Opened ${input.path} in Video.`;
 						const { path } = await machine.exportVideo();
 						return `Exported ${input.path} to ${path}.`;
+					}
+					default: {
+						if (/^app ?store$/i.test(input.app)) {
+							machine.openWindow("appStore");
+							return "Brought the App Store to the front.";
+						}
+						const app = linuxAppNamed(input.app);
+						if (!app) {
+							const installed = machine.snapshot().installedLinuxApps ?? [];
+							throw new Error(
+								`There is no app "${input.app}". Open browser, files, editor, terminal, tasks, visualize, video, appStore${installed.length ? `, or an installed Linux app: ${installed.join(", ")}` : ""}.`,
+							);
+						}
+						const window = machine.openWindow(app);
+						return `Opened ${LINUX_APPS[app].title} in ${window.id}.`;
 					}
 				}
 			},

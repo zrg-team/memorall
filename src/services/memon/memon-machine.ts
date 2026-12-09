@@ -1,6 +1,8 @@
 import { validateCronExpression } from "@/services/cron-jobs/cron-expression";
 import {
 	isLinuxAppEnabled,
+	isLinuxTerminalApp,
+	LINUX_APPS,
 	linuxAppValues,
 } from "@/services/sandbox-container/linux-apps";
 import type { SkillChange } from "@/services/skill-events";
@@ -90,6 +92,10 @@ import {
 	memonFileKind,
 } from "./file-kinds";
 import { MemonFileSync } from "./file-sync";
+import {
+	MemonLinuxTerminals,
+	type MemonLinuxTerminalPort,
+} from "./apps/linux/terminal-sessions";
 import type { MemonModelsPort } from "./models-port";
 import type {
 	CaptureRect,
@@ -327,6 +333,10 @@ export interface MemonPorts {
 			app: MemonLinuxApp,
 			onProgress?: (progress: number | null) => void,
 		): Promise<void>;
+		/** Runs terminal apps for the computer, so the agent can use them too. */
+		terminal?: MemonLinuxTerminalPort;
+		/** Stops an app whose window closed. */
+		close?(app: MemonLinuxApp): Promise<void>;
 	};
 	browser: MemonBrowserPort;
 	/** Pages of servers started in the Terminal, shown in the window. */
@@ -369,7 +379,6 @@ const DEFAULT_LAYOUT: Record<
 		x11: { x: 0.12, y: 0.05, w: 0.8, h: 0.88 },
 		terminal: { x: 0.12, y: 0.08, w: 0.75, h: 0.82 },
 		framebuffer: { x: 0.16, y: 0.09, w: 0.67, h: 0.8 },
-		service: { x: 0.34, y: 0.12, w: 0.56, h: 0.66 },
 	}),
 	browser: { x: 0.08, y: 0.04, w: 0.6, h: 0.84 },
 	files: { x: 0.53, y: 0.06, w: 0.44, h: 0.5 },
@@ -625,6 +634,8 @@ export class MemonMachine {
 	readonly video: MemonVideo;
 	/** Spreadsheet, Documents, Presentation, Whiteboard and PDF. */
 	readonly hosted: MemonHostedApps;
+	/** Linux terminal apps (Bun, psql, htop…): run while their windows are open. */
+	readonly linuxTerminals: MemonLinuxTerminals | null;
 	private disposed = false;
 	private cursor: MemonCursorState | null = null;
 	private userChanges: string[] = [];
@@ -745,6 +756,9 @@ export class MemonMachine {
 			},
 			ports.fx,
 		);
+		this.linuxTerminals = ports.linuxApps?.terminal
+			? new MemonLinuxTerminals(ports.linuxApps.terminal, () => this.changed())
+			: null;
 		this.video = new MemonVideo({
 			home: () => this.home,
 			files: this.ports.files,
@@ -826,6 +840,7 @@ export class MemonMachine {
 		this.terminal.dispose();
 		await this.piCode.stop();
 		await this.fx.stop();
+		this.linuxTerminals?.stopAll();
 		this.cancelWaits();
 		this.unsubscribeFiles?.();
 		this.unsubscribeDesktop?.();
@@ -1049,7 +1064,7 @@ export class MemonMachine {
 		const window = this.windowFor(appId);
 		if (!window) {
 			throw new Error(
-				`The ${appId} window is not open; open it with memon_window first.`,
+				`The ${appId} window is not open; open it first${appId === "appStore" || appId === "tasks" ? ` with memon_open { app: "${appId}" }` : " with its tool"}.`,
 			);
 		}
 		const control = controlsByRef(app.view(this.snapshot()), app.refPrefix).get(
@@ -1099,6 +1114,59 @@ export class MemonMachine {
 			}
 		}
 		return app.act(this, control.id, value, { byUser: false });
+	}
+
+	/** The Linux app window a ref like "l12" names (window w12). */
+	linuxWindowOfRef(ref: string): MemonWindowState | undefined {
+		const match = /^l(\d+)$/.exec(ref);
+		const window = match
+			? this.windows.find((candidate) => candidate.id === `w${match[1]}`)
+			: undefined;
+		return window && isMemonLinuxApp(window.app) ? window : undefined;
+	}
+
+	/**
+	 * Uses a Linux app's window by its ref, as the agent reads it on the
+	 * screen: types text into a terminal app, or presses a key in it. Returns
+	 * once the app has printed what it does.
+	 */
+	async actOnLinuxWindow(
+		ref: string,
+		action: "type" | "press",
+		text: string | undefined,
+	): Promise<string> {
+		const window = this.linuxWindowOfRef(ref);
+		if (!window || !isMemonLinuxApp(window.app))
+			throw new Error(
+				`${ref} is not a Linux app window now. Call memon_screen and use the new refs.`,
+			);
+		const app = window.app;
+		const title = LINUX_APPS[app].title;
+		if (!isLinuxTerminalApp(app) || !this.linuxTerminals) {
+			throw new Error(
+				`${title} draws its own window; only terminal apps take typing here.`,
+			);
+		}
+		if (!text) throw new Error(`${action} on ${ref} needs text.`);
+		this.focusWindow(window.id);
+		if (action === "type") await this.linuxTerminals.type(app, text);
+		else await this.linuxTerminals.press(app, text);
+		await this.linuxTerminals.settle(app);
+		return action === "type"
+			? `Typed into ${title}.`
+			: `Pressed ${text} in ${title}.`;
+	}
+
+	/** The size of a Linux terminal app's window, as its page laid it out. */
+	async resizeLinuxTerminal(
+		app: MemonLinuxApp,
+		cols: number,
+		rows: number,
+	): Promise<void> {
+		if (!isLinuxTerminalApp(app)) return;
+		if (!Number.isInteger(cols) || !Number.isInteger(rows)) return;
+		if (cols < 2 || rows < 2 || cols > 500 || rows > 300) return;
+		await this.linuxTerminals?.resize(app, cols, rows);
 	}
 
 	private windowFor(app: MemonWindowApp): MemonWindowState | undefined {
@@ -1153,6 +1221,9 @@ export class MemonMachine {
 		if (app === "fx") this.fx.choose();
 		// Video lists the projects to play, unless one is open.
 		if (app === "video") this.video.choose();
+		// A Linux terminal app runs while its window is open, shown or not, so
+		// the agent can read and type into it as the user does.
+		if (isLinuxTerminalApp(app)) this.linuxTerminals?.start(app, this.homeDir);
 		this.focusWindow(window.id);
 		return window;
 	}
@@ -1216,6 +1287,12 @@ export class MemonMachine {
 		if (window.app === "pi") await this.piCode.stop();
 		if (window.app === "fx") await this.fx.stop();
 		if (window.app === "video") this.video.reset();
+		// Closing a Linux app's window quits the app, whoever closed it.
+		if (isMemonLinuxApp(window.app)) {
+			this.linuxTerminals?.stop(window.app);
+			// It may take a while to stop gracefully; the window goes now.
+			void this.ports.linuxApps?.close?.(window.app).catch(() => undefined);
+		}
 		this.windows = this.windows.filter((candidate) => candidate !== window);
 		if (this.focusedWindowId === windowId)
 			this.focusedWindowId = this.topWindowId();
@@ -1698,6 +1775,8 @@ export class MemonMachine {
 			this.onTabEvent(tab.id, event),
 		);
 		if (unwatch) this.watches.set(opened.sessionId, unwatch);
+		// The tab shows now, loading; the read below waits for its page.
+		this.changed();
 		await this.readTab(tab, PAGE_OPEN_SETTLE_MS);
 		this.focusWindow(window.id);
 	}
@@ -3610,6 +3689,14 @@ export class MemonMachine {
 			installedLinuxApps: [...this.installedLinuxApps],
 			installingLinuxApps: Object.fromEntries(this.linuxAppInstalls),
 			availableLinuxApps: MEMON_LINUX_APP_IDS.filter(isLinuxAppEnabled),
+			linuxTerminals: Object.fromEntries(
+				this.windows.flatMap((window) => {
+					const state = isLinuxTerminalApp(window.app)
+						? this.linuxTerminals?.state(window.app)
+						: undefined;
+					return state ? [[window.app, state]] : [];
+				}),
+			),
 			hostedApps: this.hosted.knownApps(),
 			hosted: this.hosted.snapshot(),
 			windows: this.windows.map((window) => ({ ...window })),

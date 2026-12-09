@@ -1009,6 +1009,7 @@
 			"agentView": "What the agent reads",
 			"notAServer": "{{url}} is not a server in this computer. Embedded tabs show servers started in the Terminal.",
 			"newEmbeddedTab": "New embedded tab (a local server)",
+			"loadingPage": "Loading {{address}}…",
 			"screenshot": "Save a screenshot of the page to Files",
 			"screenshotView": "Current view",
 			"screenshotFullPage": "Whole page",
@@ -1035,6 +1036,8 @@
 			"empty": "No apps match this search.",
 			"installing": "Installing…",
 			"installingNamed": "Installing {{app}}",
+			"installingPercent": "installing {{percent}}%",
+			"installed": "installed",
 			"groups": {
 				"browsers": "Browsers",
 				"linux": "Linux",

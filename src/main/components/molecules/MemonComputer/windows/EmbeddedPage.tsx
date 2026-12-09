@@ -1,3 +1,4 @@
+import { Loader2 } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
@@ -15,9 +16,12 @@ import type { MemonBrowserTab } from "@/services/memon/types";
 import { logError } from "@/utils/logger";
 import type { MemonSend } from "../types";
 
-/** How long a page may take to render before it is read anyway. */
-const READY_TIMEOUT_MS = 20_000;
-/** Time for the computer to hear that this frame took the page over. */
+/**
+ * How long a page may take to render before it is read anyway: within the
+ * computer's 15 s wait for this window's answer.
+ */
+const READY_TIMEOUT_MS = 12_000;
+/** A moment for the page's first scripts before the agent's view reads it. */
 const TAKEOVER_SETTLE_MS = 300;
 
 /**
@@ -41,6 +45,8 @@ export const EmbeddedPage: React.FC<{
 	const agentNavigation = React.useRef<string | null>(null);
 	const readyWaiters = React.useRef<Array<() => void>>([]);
 	const serving = React.useRef<(() => void) | null>(null);
+	/** Until the page is up, the frame is covered with a loading note. */
+	const [loading, setLoading] = React.useState(true);
 	const sessionId = tab.sessionId;
 
 	// Loads the tab's page. Once this frame serves the tab, the agent's
@@ -81,35 +87,21 @@ export const EmbeddedPage: React.FC<{
 				readyWaiters.current.push(resolve);
 				setTimeout(resolve, READY_TIMEOUT_MS);
 			});
+		let pageUp = false;
+		let firstPage = true;
+		/** The page as it is once it is up, or once the wait is over. */
+		const whenUp = () => (pageUp ? Promise.resolve() : waitForPage());
 		const detach = attachSandboxFrame(iframe, sandbox, (url) => {
+			pageUp = true;
+			setLoading(false);
 			for (const resolve of readyWaiters.current.splice(0)) resolve();
 			const byAgent = agentNavigation.current !== null;
 			agentNavigation.current = null;
 			const moved = url !== shownUrl.current;
 			shownUrl.current = url;
-			if (!serving.current) {
-				serving.current = serveEmbeddedPage(sessionId, {
-					outline: () => frameOutline(iframe),
-					act: (request) => frameAct(iframe, request),
-					capture: (request) => frameCapture(iframe, request),
-					async navigate(next) {
-						const target = sandboxTargetOf(next);
-						if (!target)
-							throw new Error(`${next} is not a server in this computer.`);
-						agentNavigation.current = next;
-						const loaded = waitForPage();
-						iframe.src = (await sandbox.getServerRenderUrl(target)).url;
-						await loaded;
-					},
-					async history(direction) {
-						const loaded = waitForPage();
-						agentNavigation.current = direction;
-						await frameHistory(iframe, direction);
-						await loaded;
-					},
-				});
-				// This frame is the page now: the agent reads it from here, once
-				// the computer has heard that it took over.
+			if (firstPage) {
+				firstPage = false;
+				// The agent's view follows the page this window shows.
 				setTimeout(
 					() => void send("browser.refresh", { key: machineKey }),
 					TAKEOVER_SETTLE_MS,
@@ -119,6 +111,39 @@ export const EmbeddedPage: React.FC<{
 			if (moved && !byAgent) {
 				void send("browser.embeddedNavigated", { key: machineKey, url });
 			}
+		});
+		// This frame is the tab's page from the start, so the computer does
+		// not load it a second time; what the agent asks waits for the page.
+		serving.current = serveEmbeddedPage(sessionId, {
+			outline: async () => {
+				await whenUp();
+				return frameOutline(iframe);
+			},
+			act: async (request) => {
+				await whenUp();
+				return frameAct(iframe, request);
+			},
+			capture: async (request) => {
+				await whenUp();
+				return frameCapture(iframe, request);
+			},
+			async navigate(next) {
+				const target = sandboxTargetOf(next);
+				if (!target)
+					throw new Error(`${next} is not a server in this computer.`);
+				agentNavigation.current = next;
+				pageUp = false;
+				setLoading(true);
+				const loaded = waitForPage();
+				iframe.src = (await sandbox.getServerRenderUrl(target)).url;
+				await loaded;
+			},
+			async history(direction) {
+				const loaded = waitForPage();
+				agentNavigation.current = direction;
+				await frameHistory(iframe, direction);
+				await loaded;
+			},
 		});
 		return () => {
 			detach();
@@ -134,24 +159,42 @@ export const EmbeddedPage: React.FC<{
 			</p>
 		);
 	}
-	return src ? (
-		<iframe
-			ref={iframeRef}
-			src={src}
-			title={tab.title || tab.url}
-			// Behind the agent's view it stays laid out: the outline reads only
-			// what has a layout.
-			className={cn(
-				"absolute inset-0 h-full w-full border-0 bg-white",
-				hidden && "pointer-events-none opacity-0",
-			)}
-			sandbox="allow-forms allow-modals allow-pointer-lock allow-popups allow-presentation allow-same-origin allow-scripts"
-			referrerPolicy="no-referrer"
-			onError={() => logError("[MEMON] Embedded page failed to load", tab.url)}
-		/>
-	) : (
-		<p className="m-3 text-xs text-muted-foreground">
-			{t("memonComputer.pageLoading")}
-		</p>
+	const address = tab.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+	return (
+		<>
+			{src ? (
+				<iframe
+					ref={iframeRef}
+					src={src}
+					title={tab.title || tab.url}
+					// Behind the agent's view it stays laid out: the outline reads
+					// only what has a layout.
+					className={cn(
+						"absolute inset-0 h-full w-full border-0 bg-white",
+						hidden && "pointer-events-none opacity-0",
+					)}
+					sandbox="allow-forms allow-modals allow-pointer-lock allow-popups allow-presentation allow-same-origin allow-scripts"
+					referrerPolicy="no-referrer"
+					// A page that never says it is up (an error page) is up once
+					// it has loaded.
+					onLoad={() => setLoading(false)}
+					onError={() =>
+						logError("[MEMON] Embedded page failed to load", tab.url)
+					}
+				/>
+			) : null}
+			{loading && !hidden ? (
+				<div
+					role="status"
+					className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background text-xs text-muted-foreground"
+					data-testid="memon-embedded-loading"
+				>
+					<Loader2 size={18} className="animate-spin" />
+					<span className="max-w-full truncate px-4 font-mono">
+						{t("memonComputer.browser.loadingPage", { address })}
+					</span>
+				</div>
+			) : null}
+		</>
 	);
 };

@@ -39,6 +39,7 @@ const APP_PACKAGES: Partial<Record<LinuxLaunchApp, readonly AlpineApp[]>> = {
 	postgres: ["postgres"],
 	mariadb: ["mariadb"],
 	valkey: ["valkey"],
+	docker: ["docker"],
 };
 const TERMINAL_COMMANDS: Partial<Record<LinuxTerminalApp, string>> = {
 	htop: "exec htop",
@@ -59,6 +60,7 @@ const TERMINAL_COMMANDS: Partial<Record<LinuxTerminalApp, string>> = {
 	postgres: "exec sh /mnt/memorall/postgres.sh",
 	mariadb: "exec sh /mnt/memorall/mariadb.sh",
 	valkey: "exec sh /mnt/memorall/valkey.sh",
+	docker: "exec sh /mnt/memorall/docker.sh",
 };
 const DEBIAN_COMMANDS = {
 	mc: "mc",
@@ -234,7 +236,9 @@ export class SandboxLinuxApps {
 					},
 					signal,
 					{
-						user: debian ? "root" : undefined,
+						// Debian apps chroot, and Docker starts its daemon: both as root,
+						// then drop to the guest's user.
+						user: debian || app === "docker" ? "root" : undefined,
 						stopGracefully: true,
 						keepRecentOutput: interactive,
 						size: cols && rows ? { cols, rows } : undefined,

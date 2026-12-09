@@ -8,6 +8,9 @@ import type {
 	WebSessionEvent,
 } from "@/services/web-browser/web-browser-protocol";
 import { MemonApprovalRequiredError } from "../approval-error";
+import { controlsByRef } from "../app-kit/render-text";
+import { appStoreApp } from "../apps/app-store-view";
+import type { MemonLinuxTerminalPort } from "../apps/linux/terminal-sessions";
 import { MEMON_GUEST_HOME } from "../constants";
 import type { FxRunner, MemonFxPort } from "../apps/fx/fx-app";
 import type {
@@ -403,6 +406,92 @@ describe("MemonMachine", () => {
 		);
 	});
 
+	it("lets the agent install from the App Store and use a terminal app by refs", async () => {
+		vi.useRealTimers();
+		const { ports } = createMachine();
+		let output = "Welcome to Bun\r\n> ";
+		let wake: (() => void) | undefined;
+		const written: string[] = [];
+		const terminal: MemonLinuxTerminalPort = {
+			open: vi.fn(async () => ({ commandId: "command-1" })),
+			async read(_commandId, offset) {
+				if (offset >= output.length)
+					await new Promise<void>((resolve) => {
+						wake = resolve;
+						setTimeout(resolve, 50);
+					});
+				return {
+					text: output.slice(offset),
+					nextOffset: output.length,
+					completed: false,
+				};
+			},
+			write: vi.fn(async (_commandId, input) => {
+				written.push(input);
+				if (input === "6 * 7\r") output += "6 * 7\r\n42\r\n> ";
+				wake?.();
+			}),
+			resize: vi.fn(async () => undefined),
+		};
+		const install = vi.fn(async () => undefined);
+		const close = vi.fn(async () => undefined);
+		const machine = new MemonMachine(
+			"linux-agent",
+			{ ...ports, linuxApps: { install, terminal, close } },
+			DEFAULT_MEMON_FEATURE_CONFIG,
+		);
+		await machine.terminal.refreshAvailability();
+		await machine.prepareDesktop();
+		machine.openWindow("appStore");
+		const controlFor = (id: string) => {
+			const refs = controlsByRef(
+				appStoreApp.view(machine.snapshot()),
+				appStoreApp.refPrefix,
+			);
+			const ref = [...refs].find(([, control]) => control.id === id)?.[0];
+			if (!ref) throw new Error(`No ${id} on the App Store`);
+			return ref;
+		};
+		const store = serializeScreen(machine.snapshot());
+		expect(store).toContain("Programming languages");
+		expect(store).toContain(`- Bun [${controlFor("install:bun")}] Install`);
+
+		await machine.actOnControl(controlFor("install:bun"), "click");
+		expect(install).toHaveBeenCalledWith("bun", expect.any(Function));
+		expect(await machine.actOnControl(controlFor("open:bun"), "click")).toMatch(
+			/^Opened Bun in w\d+\.$/,
+		);
+		const window = machine.findWindow("bun");
+		if (!window) throw new Error("Bun has no window");
+		const ref = `l${window.id.slice(1)}`;
+		await vi.waitFor(() =>
+			expect(machine.snapshot().linuxTerminals?.bun?.status).toBe("running"),
+		);
+		expect(terminal.open).toHaveBeenCalledWith("bun", expect.any(String), {
+			cols: 100,
+			rows: 30,
+		});
+
+		await machine.actOnLinuxWindow(ref, "type", "6 * 7\n");
+		await machine.actOnLinuxWindow(ref, "press", "Control+c");
+		expect(written).toEqual(["6 * 7\r", "\x03"]);
+		await vi.waitFor(() =>
+			expect(machine.snapshot().linuxTerminals?.bun?.lines).toContain("42"),
+		);
+		const screen = serializeScreen(machine.snapshot());
+		expect(screen).toContain(`[${ref}] terminal 100×30`);
+		expect(screen).toContain("Welcome to Bun");
+		await expect(machine.actOnLinuxWindow("l999", "type", "x")).rejects.toThrow(
+			/not a Linux app window/,
+		);
+
+		await machine.resizeLinuxTerminal("bun", 120, 40);
+		expect(terminal.resize).toHaveBeenCalledWith("command-1", 120, 40);
+		await machine.closeWindow(window.id);
+		expect(close).toHaveBeenCalledWith("bun");
+		expect(machine.snapshot().linuxTerminals).toEqual({});
+	});
+
 	it("hides disabled Linux apps, including previously installed apps", async () => {
 		const { ports, files } = createMachine();
 		const install = vi.fn(async () => undefined);
@@ -427,7 +516,6 @@ describe("MemonMachine", () => {
 			"firefox",
 			"chromium",
 			"ladybird",
-			"docker",
 			"claudeCode",
 		] as const) {
 			expect(availableLinuxApps).not.toContain(app);
@@ -439,7 +527,7 @@ describe("MemonMachine", () => {
 			);
 		}
 		expect(availableLinuxApps).toEqual(
-			expect.arrayContaining(["go", "rust", "xpaint", "sqlite"]),
+			expect.arrayContaining(["go", "rust", "xpaint", "sqlite", "docker"]),
 		);
 		expect(installedLinuxApps).toEqual([]);
 		expect(builtInApps).not.toContain("firefox");

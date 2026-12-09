@@ -9675,6 +9675,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"es-module-shims@npm:2.8.4":
+  version: 2.8.4
+  resolution: "es-module-shims@npm:2.8.4"
+  checksum: 10c0/5b097326481737e70fb09e385c48681b5af9ce77cc2fb503835b9d703a2907d4a991171fa03099a7a500903cc1012f4abfacc4b77667e689b041034982147b09
+  languageName: node
+  linkType: hard
+
 "es-object-atoms@npm:^1.0.0, es-object-atoms@npm:^1.1.1":
   version: 1.1.1
   resolution: "es-object-atoms@npm:1.1.1"
@@ -11311,6 +11318,13 @@ __metadata:
   version: 4.0.1
   resolution: "html-parse-stringify@npm:4.0.1"
   checksum: 10c0/8d7267acbc8b70a50096176e28ba491af89fb31613b6a062bce4b8201b2703fd652bedfbe0db6efe90145379c89524a3319b1b58b8c96a72779b0f49e4c2c180
+  languageName: node
+  linkType: hard
+
+"html-to-image@npm:1.11.13":
+  version: 1.11.13
+  resolution: "html-to-image@npm:1.11.13"
+  checksum: 10c0/03bd7192d87b99499e37ff12a8e2b41ddce4cf8e33a93dfadff18df0f213434c7f1ba8328db2158f4805da07b7aec3c90aec3152908281153217e86784218b10
   languageName: node
   linkType: hard
 
@@ -13225,6 +13239,7 @@ __metadata:
     drizzle-kit: "npm:0.31.10"
     drizzle-orm: "npm:0.45.2"
     embla-carousel-react: "npm:^8.6.0"
+    es-module-shims: "npm:2.8.4"
     esbuild-wasm: "npm:0.28.2"
     events: "npm:^3.3.0"
     extension: "npm:4.0.32"
@@ -13232,6 +13247,7 @@ __metadata:
     gpt-tokenizer: "npm:^3.4.0"
     gsap: "npm:3.15.0"
     harden-react-markdown: "npm:1.1.8"
+    html-to-image: "npm:1.11.13"
     html2canvas: "npm:^1.4.1"
     http-server: "npm:^14.1.1"
     https-browserify: "npm:^1.0.0"

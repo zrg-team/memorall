@@ -10,6 +10,7 @@ import type {
 } from "./constants";
 import type { HostedAppId } from "./apps/hosted/catalog";
 import type { MemonHostedAppState } from "./apps/hosted/hosted-apps-app";
+import type { MemonLinuxTerminalState } from "./apps/linux/terminal-sessions";
 import type { MemonViewerKind } from "./file-kinds";
 
 export type { MemonHostedAppState };
@@ -464,6 +465,8 @@ export interface MemonMachineSnapshot {
 	installingLinuxApps?: Partial<Record<MemonLinuxApp, number | null>>;
 	/** The Linux apps offered in the App Store. */
 	availableLinuxApps?: MemonLinuxApp[];
+	/** Each open Linux terminal app: its process and its screen. */
+	linuxTerminals?: Partial<Record<MemonLinuxApp, MemonLinuxTerminalState>>;
 	/** The hosted apps this computer has (they come with Files). */
 	hostedApps?: HostedAppId[];
 	/** Each open hosted app window: its file and what the agent reads of it. */

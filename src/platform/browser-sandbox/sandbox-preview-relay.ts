@@ -33,13 +33,21 @@ export class SandboxPreviewRelay {
 	private async register(): Promise<void> {
 		const registration = await navigator.serviceWorker.register(
 			this.scriptUrl,
-			{ type: "module" },
+			// Its imports (preview-document.js) are checked for a new build too.
+			{ type: "module", updateViaCache: "none" },
 		);
-		if (!registration.active) {
+		// A worker from an older build would serve pages with its own CSP and
+		// rewrite: a new build's worker takes over before the first preview.
+		await registration.update().catch(() => undefined);
+		if (
+			!registration.active ||
+			registration.installing ||
+			registration.waiting
+		) {
 			const worker = registration.installing ?? registration.waiting;
 			if (!worker)
 				throw new Error("Linux sandbox preview worker could not be installed.");
-			await new Promise<void>((resolve, reject) => {
+			const activated = new Promise<void>((resolve, reject) => {
 				const timeout = setTimeout(
 					() => done(new Error("Linux preview worker did not activate.")),
 					10_000,
@@ -57,6 +65,10 @@ export class SandboxPreviewRelay {
 				};
 				worker.addEventListener("statechange", stateChanged);
 				stateChanged();
+			});
+			// A new build's worker that fails leaves the one that works.
+			await activated.catch((error: unknown) => {
+				if (!registration.active) throw error;
 			});
 		}
 		if (this.closed) throw new Error("Linux sandbox was stopped.");

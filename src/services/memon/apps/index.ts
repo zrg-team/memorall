@@ -1,5 +1,6 @@
 import type { MemonKitApp } from "../app-kit/types";
 import type { MemonWindowApp } from "../constants";
+import { appStoreApp } from "./app-store-view";
 import { connectionsApp } from "./connections-view";
 import { schedulerApp } from "./scheduler-view";
 import { skillsApp } from "./skills-view";
@@ -13,6 +14,7 @@ export const MEMON_KIT_APPS = {
 	studio: studioApp,
 	skills: skillsApp,
 	connections: connectionsApp,
+	appStore: appStoreApp,
 } satisfies Partial<Record<MemonWindowApp, MemonKitApp>>;
 
 export type MemonKitAppId = keyof typeof MEMON_KIT_APPS;

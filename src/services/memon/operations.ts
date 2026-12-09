@@ -164,6 +164,13 @@ export const runMemonOperation = async (
 			await machine.terminal.checkServers();
 			return machine.snapshot();
 		}
+		case "linuxTerminal.resize": {
+			const machine = findMemonMachine(job.payload.key);
+			if (!machine) return null;
+			const { app, cols, rows } = job.payload;
+			await machine.resizeLinuxTerminal(app, cols, rows);
+			return machine.snapshot();
+		}
 		case "browser.embeddedNavigated": {
 			const { key, url } = job.payload;
 			return userAside(
