@@ -1,0 +1,1 @@
+var e=`Operation aborted`,t=e=>e instanceof DOMException&&e.name===`AbortError`?!0:e instanceof Error?e.name===`AbortError`||e.message===`Operation aborted`:!1;export{t as n,e as t};

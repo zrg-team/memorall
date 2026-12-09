@@ -1,0 +1,1 @@
+import{l as e}from"./sql-DykojFMm.js";function t(t){return e`${t} asc`}function n(t){return e`${t} desc`}var r=function(e){return e.MAIN=`main`,e.PROXY=`proxy`,e}({});export{t as n,n as r,r as t};

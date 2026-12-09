@@ -1,0 +1,1 @@
+import{t as e}from"./text-color-Dq2kOXP3.js";export{e as TEXT_COLORS};

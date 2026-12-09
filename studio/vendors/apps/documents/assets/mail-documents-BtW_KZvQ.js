@@ -1,0 +1,1 @@
+import{a as e,c as t,i as n,n as r,o as i,r as a,s as o,t as s}from"./mail-documents-BN24y7M4.js";export{s as ENVELOPE_SIZES,r as LABEL_LAYOUTS,a as SHEETS,n as envelopeDocx,e as fieldMarkup,i as labelSheetBody,o as labelSheetDocx,t as layoutProblems};

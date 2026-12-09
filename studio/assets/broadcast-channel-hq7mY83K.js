@@ -1,0 +1,1 @@
+function e(){let e=typeof BroadcastChannel>`u`?null:new BroadcastChannel(`memorall-shared-storage:changes`),t=new Set,n=e=>{if(e.data)for(let n of t)n(e.data)};return e?.addEventListener(`message`,n),{publish(t){e?.postMessage(t)},subscribe(e){return t.add(e),()=>t.delete(e)},close(){t.clear(),e?.removeEventListener(`message`,n),e?.close()}}}export{e as t};

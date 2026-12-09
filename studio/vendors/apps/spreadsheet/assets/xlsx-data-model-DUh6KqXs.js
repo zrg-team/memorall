@@ -1,0 +1,1 @@
+import{n as e,r as t}from"./xlsx-data-model-1jW4tnzi.js";export{e as readXlsxDataModel,t as writeXlsxDataModel};

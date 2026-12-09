@@ -1,0 +1,1 @@
+import{t as e}from"./hast-util-to-html-D7VNZwEP.js";import{t}from"./mdast-util-to-hast-Caq4e1iC.js";import{n,r,t as i}from"./micromark-extension-gfm-CxvfOUs0.js";function a(a){let o=r(String(a??``),{extensions:[i()],mdastExtensions:[n()]});return e(t(o))}export{a as markdownHtml};

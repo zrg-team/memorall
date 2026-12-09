@@ -1,0 +1,1 @@
+import{I as e}from"./browser-ClCPJ7Bh.js";import{a as t,c as n,i as r,n as i,o as a,r as o,s,t as c}from"./docx-mail-merge-BADb_ZjD.js";export{c as DOCUMENT_TYPES,i as MAIL_MERGE_NS,o as mailMergeDataXml,r as mergeDocumentParts,t as partText,a as readMailMerge,e as strFromU8,s as writeMailMerge,n as xmlMergeFields};

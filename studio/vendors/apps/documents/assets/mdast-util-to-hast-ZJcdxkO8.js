@@ -1,0 +1,1 @@
+import{i as e,n as t,r as n,t as r}from"./mdast-util-to-hast-Caq4e1iC.js";export{t as defaultFootnoteBackContent,n as defaultFootnoteBackLabel,e as defaultHandlers,r as toHast};

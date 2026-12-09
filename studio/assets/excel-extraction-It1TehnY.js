@@ -1,0 +1,6 @@
+import{r as e}from"./rolldown-runtime-C0FnF6B9.js";import{n as t,t as n}from"./xlsx-Byp2K9tS.js";var r=e({parseExcelFile:()=>a,readExcelFile:()=>i,sheetToCsv:()=>s,sheetToMarkdown:()=>o,workbookToMarkdown:()=>c});async function i(e){return new Promise((t,r)=>{let i=new FileReader;i.onload=i=>{try{let r=new Uint8Array(i.target?.result),a=n(r,{type:`array`});t({sheetCount:a.SheetNames.length,sheetNames:a.SheetNames,title:e.name.replace(/\.(xls|xlsx|xlsm)$/i,``)})}catch(e){r(e)}},i.onerror=()=>{r(Error(`Failed to read Excel file`))},i.readAsArrayBuffer(e)})}async function a(e){return n(e,{type:`array`})}function o(e,n){let r=e.Sheets[n];if(!r)throw Error(`Sheet "${n}" not found`);let i=t.decode_range(r[`!ref`]||`A1`),a=[];for(let e=i.s.r;e<=i.e.r;++e){let n=[];for(let a=i.s.c;a<=i.e.c;++a){let i=r[t.encode_cell({r:e,c:a})];n.push(i?i.v:null)}a.push(n)}if(a.length===0)return`*Empty sheet*`;let o=``,s=a[0].map(e=>String(e??``));o+=`| `+s.join(` | `)+` |
+`,o+=`| `+s.map(()=>`---`).join(` | `)+` |
+`;for(let e=1;e<a.length;e++){let t=a[e].map(e=>String(e??``));o+=`| `+t.join(` | `)+` |
+`}return o}function s(e,n){let r=e.Sheets[n];if(!r)throw Error(`Sheet "${n}" not found`);return t.sheet_to_csv(r)}function c(e){let t=``;for(let n of e.SheetNames)t+=`## ${n}\n\n`,t+=o(e,n),t+=`
+
+`;return t}export{o as a,s as i,a as n,c as o,i as r,r as t};

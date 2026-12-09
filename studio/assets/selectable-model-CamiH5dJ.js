@@ -1,0 +1,1 @@
+import{r as e,t}from"./provider-registry-BOHX2Hpq.js";var n=t,r=t=>e[t]?.shortLabel??t,i=e=>{let t=e.name?.trim()||e.id;return(t.split(`/`).pop()??t).replace(/\.(gguf|bin|safetensors)$/i,``)},a=(e,t,n)=>{let r=e.filter(e=>e.id===t);return r.find(e=>e.provider===n)??r[0]};export{i,a as n,r,n as t};

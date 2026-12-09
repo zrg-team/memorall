@@ -1,8 +1,7 @@
 // Loads and disposes media pipelines.
 //
-// Every model goes through `pipeline(task, repoId)`: transformers.js reads the
-// repo's config and picks the architecture, tokenizer and processor, so this
-// file never needs to know which model it is loading.
+// Pipelines and the OCR AutoModel adapter read each repo's config to select
+// its architecture, tokenizer and processor.
 //
 // A bundle is `{ id, task, device, dtype, pipe }`.
 import { withGPULock } from "../../utils/gpu-lock.js";
@@ -15,6 +14,7 @@ import {
 import { ModelLoadError } from "./cancellation.js";
 import { loadDecisionBundle } from "./decision-model.js";
 import { createDownloadProgress } from "./progress.js";
+import { loadOCRBundle } from "./ocr.js";
 
 /**
  * The transformers.js pipeline that loads a task's models. Text ranking has no
@@ -42,6 +42,9 @@ async function createPipeline({
 			? { session_options: { graphOptimizationLevel: optimization } }
 			: {}),
 	};
+	if (config.task === "image-text-to-text") {
+		return loadOCRBundle({ transformers, config, device, dtype, options });
+	}
 	const create = () =>
 		transformers.pipeline(pipelineTaskFor(config.task), config.id, options);
 	const pipe = device === "webgpu" ? await withGPULock(create) : await create();
@@ -92,6 +95,24 @@ const describeAttempt = ({ device, dtype, optimization }) =>
 		.filter(Boolean)
 		.join("/");
 
+// Precision/device changes cannot supply missing shared assets or more memory.
+// Missing ONNX variants may still be recoverable with another precision.
+export function isTerminalLoadError(error) {
+	const message = String(error?.message ?? error);
+	return (
+		/out of memory|allocation failed|memory access out of bounds/i.test(
+			message,
+		) ||
+		/^\d+$/.test(message) ||
+		(/could not locate file|ModelFileNotFoundError|not found|\b404\b/i.test(
+			message,
+		) &&
+			/(?:tokenizer(?:_config)?|preprocessor_config|processor_config|config|vocab|merges)\.(?:json|txt)/i.test(
+				message,
+			))
+	);
+}
+
 /**
  * Loads one attempt from `loadAttempts`. A failure throws `ModelLoadError`
  * naming the next attempt: retrying needs a fresh ONNX Runtime, which only the
@@ -135,7 +156,10 @@ export async function loadMediaBundle({
 			progress_callback,
 		});
 	} catch (error) {
-		const next = index + 1 < attempts.length ? index + 1 : null;
+		const next =
+			!isTerminalLoadError(error) && index + 1 < attempts.length
+				? index + 1
+				: null;
 		const nextLabel =
 			next === null ? "" : `; next: ${describeAttempt(attempts[next])}`;
 		console.warn(

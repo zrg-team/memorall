@@ -1,0 +1,1 @@
+import{t as e}from"./errors-BC3JnSqS.js";import{a as t,i as n,n as r,r as i,t as a}from"./docx-JDXt_CvX.js";export{a as DOCX_TYPE,r as DocxPackage,e as UnsupportedDocumentError,i as W,n as WRITING_STYLES,t as createDocx};

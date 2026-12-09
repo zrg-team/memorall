@@ -1,0 +1,1 @@
+function e(e,t,n){if(!t.cellText)return{line:t,geometry:n};let r=t.cellClip;return e.beginPath(),e.rect(r.left,r.top,r.right-r.left,r.bottom-r.top),e.clip(),e.transform(...t.cellText.matrix),{line:t.cellText.line,geometry:t.cellText.geometry}}function t(e,t){let[n,r,i,a,o,s]=t,c=n*a-r*i;e.transform(a/c,-r/c,-i/c,n/c,(i*s-a*o)/c,(r*o-n*s)/c)}export{t as n,e as t};

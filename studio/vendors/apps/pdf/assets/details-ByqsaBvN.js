@@ -1,0 +1,1 @@
+import{n as e,r as t,t as n}from"./details-DhNA1SUy.js";export{n as documentDetails,e as setDocumentDetails,t as synchronizeDocumentMetadata};

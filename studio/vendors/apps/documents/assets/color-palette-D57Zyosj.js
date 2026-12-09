@@ -1,0 +1,1 @@
+import{t as e}from"./color-palette-t2ElynyP.js";export{e as openColorPalette};

@@ -1,0 +1,1 @@
+var e=`onnx-community/embeddinggemma-2-ONNX`,t=`daa72c51243991dfcaf9f9137d2c573d8f7790c0`,n=`${e}@${t}:q4:768:chunks-v1`;export{e as n,t as r,n as t};

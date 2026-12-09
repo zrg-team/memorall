@@ -1,0 +1,1 @@
+import{a as e,c as t,d as n,f as r,i,l as a,n as o,o as s,r as c,s as l,t as u,u as d}from"./mail-merge-model-wjBWHudl.js";export{u as applyMergeResults,o as envelopePageSettings,c as envelopeSection,i as hasMergeFields,e as insertEnvelope,s as insertMergeField,l as labelCells,t as labelTable,a as mergeFieldRanges,d as newMergeField,n as placeholderResults,r as updateLabels};

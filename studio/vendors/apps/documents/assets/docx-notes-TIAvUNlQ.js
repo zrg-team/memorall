@@ -1,0 +1,1 @@
+import{t as e}from"./docx-notes-DRA4Q8BQ.js";export{e as NOTE_DEFAULTS};

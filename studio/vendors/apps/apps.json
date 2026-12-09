@@ -1,0 +1,35 @@
+{
+	"apiVersion": 1,
+	"source": {
+		"repository": "https://github.com/HeyPuter/everything.git",
+		"commit": "eef08b2e5cf6e2578bdb250af3a9b2c055788dd9",
+		"license": "MIT"
+	},
+	"apps": {
+		"spreadsheet": {
+			"entry": "spreadsheet/index.html",
+			"engine": "spreadsheet/engine/engine.js",
+			"builtAt": "2026-10-28T12:00:53.632Z"
+		},
+		"documents": {
+			"entry": "documents/index.html",
+			"engine": "documents/engine/engine.js",
+			"builtAt": "2026-10-28T12:01:06.865Z"
+		},
+		"presentation": {
+			"entry": "presentation/index.html",
+			"engine": "presentation/engine/engine.js",
+			"builtAt": "2026-10-28T12:01:13.489Z"
+		},
+		"whiteboard": {
+			"entry": "whiteboard/index.html",
+			"engine": "whiteboard/engine/engine.js",
+			"builtAt": "2026-10-28T12:00:05.544Z"
+		},
+		"pdf": {
+			"entry": "pdf/index.html",
+			"engine": "pdf/engine/engine.js",
+			"builtAt": "2026-10-28T12:01:22.111Z"
+		}
+	}
+}
