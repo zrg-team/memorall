@@ -56,6 +56,8 @@ const PAGE_SETTLE_MS = 800;
 /** Longest wait for a page that never replaces the renderer (a failed fetch). */
 const PAGE_WAIT_MS = 15_000;
 const VIRTUAL_PATH = /^\/__virtual__\/(\d+)(\/.*)?$/;
+/** A Linux guest's page: `…/sandbox-linux/<grant>/<port>/<path>`. */
+const LINUX_PREVIEW_PATH = /\/sandbox-linux\/[\da-f-]{36}\/(\d+)(\/.*)?$/i;
 const RENDERER_PATH = "/sandbox/pages/renderer.html";
 
 const parse = (url: string): URL | null => {
@@ -82,7 +84,9 @@ export const isLocalAddress = (input: string): boolean =>
 export const sandboxTargetOf = (url: string): SandboxTarget | null => {
 	const parsed = parse(isLocalAddress(url) ? `http://${url.trim()}` : url);
 	if (!parsed) return null;
-	const virtual = VIRTUAL_PATH.exec(parsed.pathname);
+	const virtual =
+		VIRTUAL_PATH.exec(parsed.pathname) ??
+		LINUX_PREVIEW_PATH.exec(parsed.pathname);
 	if (virtual) {
 		return {
 			port: Number(virtual[1]),
@@ -136,6 +140,8 @@ export const attachSandboxFrame = (
 ): (() => void) => {
 	const view = iframe.ownerDocument.defaultView ?? window;
 	let readyTimer: ReturnType<typeof setTimeout> | undefined;
+	/** The Linux guest page this frame last showed, as it reported. */
+	let shown: SandboxTarget | null = null;
 
 	const goTo = (target: SandboxTarget) => {
 		void sandbox
@@ -177,6 +183,23 @@ export const attachSandboxFrame = (
 				new URL(iframe.src).searchParams.get("__memorall_guest_port"),
 			);
 			onReady(sandboxServerUrl({ port, path: data.path }));
+			return;
+		}
+		const linuxPort = linuxPreviewPort(iframe);
+		if (
+			data.type === "memorall-preview-ready" &&
+			linuxPort !== null &&
+			typeof data.path === "string" &&
+			data.path.startsWith("/")
+		) {
+			// A Linux guest's page, opaque to this window, says where it is,
+			// also as its router moves.
+			const port =
+				typeof data.port === "number" && isPort(data.port)
+					? data.port
+					: linuxPort;
+			shown = { port, path: data.path };
+			onReady(sandboxServerUrl(shown));
 			return;
 		}
 		if (data.type === "virtual-renderer-ready") {
@@ -249,7 +272,21 @@ export const attachSandboxFrame = (
 		} catch {
 			return;
 		}
+		// A Linux guest's page is opaque here: it says itself when it is up.
+		if (!doc && linuxPreviewPort(iframe) !== null) return;
 		const pathname = doc?.location.pathname ?? "";
+		// A Linux guest's page shows the server's own paths, so a reload or a
+		// `location.href = "/login"` leaves the preview and lands on this
+		// app's host, readable again. The path is the server's: show it there.
+		if (
+			doc &&
+			shown &&
+			/^https?:$/.test(doc.location.protocol) &&
+			!LINUX_PREVIEW_PATH.test(pathname)
+		) {
+			goTo({ port: shown.port, path: `${pathname}${doc.location.search}` });
+			return;
+		}
 		// A navigation landed on a virtual path the worker does not serve:
 		// show it through the renderer instead.
 		const virtual = VIRTUAL_PATH.exec(pathname);
@@ -330,6 +367,16 @@ const toServerUrls = (outline: WebPageOutline): WebPageOutline => {
 	};
 };
 
+const isPort = (port: number): boolean =>
+	Number.isInteger(port) && port >= 1 && port <= 65535;
+
+/** The port of the Linux guest page a frame was opened on, or null. */
+const linuxPreviewPort = (iframe: HTMLIFrameElement): number | null => {
+	const match = LINUX_PREVIEW_PATH.exec(parse(iframe.src)?.pathname ?? "");
+	const port = Number(match?.[1]);
+	return match && isPort(port) ? port : null;
+};
+
 const isDesktopPreview = (iframe: HTMLIFrameElement): boolean => {
 	try {
 		const url = new URL(iframe.src);
@@ -371,19 +418,39 @@ const desktopOutline = (
 	};
 };
 
+/**
+ * A page this window cannot read itself: a desktop preview, served from an
+ * origin of its own, or a Linux guest's, whose origin is opaque. A bridge in
+ * the page answers (desktop-preview-entry.ts, and preview-client.js with
+ * linux-preview-bridge-entry.ts).
+ */
+const isRemotePage = (iframe: HTMLIFrameElement): boolean =>
+	isDesktopPreview(iframe) || linuxPreviewPort(iframe) !== null;
+
 const remoteFrame = <T>(
 	iframe: HTMLIFrameElement,
 	operation: string,
 	payload: unknown,
 ): Promise<T> => {
 	const view = iframe.ownerDocument.defaultView ?? window;
-	const origin = new URL(iframe.src).origin;
+	// An opaque page answers from origin "null" and is addressed as "*"; the
+	// frame's window is what identifies it.
+	const opaque = linuxPreviewPort(iframe) !== null;
+	const origin = opaque ? "null" : new URL(iframe.src).origin;
 	const id = crypto.randomUUID();
 	return new Promise((resolve, reject) => {
 		const cleanup = () => {
 			clearTimeout(timer);
+			clearInterval(gone);
 			view.removeEventListener("message", listener);
 		};
+		// A frame taken off the page (its tab closed, a window took it over)
+		// will not answer.
+		const gone = setInterval(() => {
+			if (iframe.isConnected) return;
+			cleanup();
+			reject(new Error("The embedded page was closed."));
+		}, 500);
 		const listener = (event: MessageEvent) => {
 			if (
 				event.source !== iframe.contentWindow ||
@@ -404,7 +471,7 @@ const remoteFrame = <T>(
 		view.addEventListener("message", listener);
 		iframe.contentWindow?.postMessage(
 			{ type: "memorall-preview-request", id, operation, payload },
-			origin,
+			opaque ? "*" : origin,
 		);
 	});
 };
@@ -413,7 +480,7 @@ export const frameHistory = async (
 	iframe: HTMLIFrameElement,
 	direction: "back" | "forward",
 ): Promise<void> => {
-	if (isDesktopPreview(iframe)) {
+	if (isRemotePage(iframe)) {
 		await remoteFrame(iframe, "history", direction);
 		return;
 	}
@@ -429,6 +496,10 @@ export const frameOutline = (
 		return remoteFrame<WebPageOutline>(iframe, "outline", { maxChars }).then(
 			(outline) => desktopOutline(iframe, outline),
 		);
+	if (isRemotePage(iframe))
+		return remoteFrame<WebPageOutline>(iframe, "outline", { maxChars }).then(
+			toServerUrls,
+		);
 	return toServerUrls(buildPageOutline(frameDocument(iframe), { maxChars }));
 };
 
@@ -437,16 +508,19 @@ export const frameAct = async (
 	request: WebOutlineActionRequest,
 	maxChars?: number,
 ): Promise<{ result: WebOutlineActionResult; outline?: WebPageOutline }> => {
-	if (isDesktopPreview(iframe)) {
+	if (isRemotePage(iframe)) {
 		const response = await remoteFrame<{
 			result: WebOutlineActionResult;
 			outline?: WebPageOutline;
 		}>(iframe, "act", { request, maxChars });
+		const outline = response.outline;
 		return {
 			...response,
-			outline: response.outline
-				? desktopOutline(iframe, response.outline)
-				: undefined,
+			outline: !outline
+				? undefined
+				: isDesktopPreview(iframe)
+					? desktopOutline(iframe, outline)
+					: toServerUrls(outline),
 		};
 	}
 	const result = actOnRef(frameDocument(iframe), request);
@@ -465,7 +539,7 @@ export const frameCapture = async (
 	iframe: HTMLIFrameElement,
 	request: MemonCaptureRequest,
 ): Promise<MemonPageCapture> => {
-	if (isDesktopPreview(iframe)) return remoteFrame(iframe, "capture", request);
+	if (isRemotePage(iframe)) return remoteFrame(iframe, "capture", request);
 	const doc = frameDocument(iframe);
 	const maxSide = pictureMaxSide(request);
 	// No ref: the page as its viewport shows it, a rectangle of it, or all of it.

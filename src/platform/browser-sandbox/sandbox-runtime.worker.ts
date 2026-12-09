@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-import { createKernel, type KernelHandle } from "unkernel/web";
+import { createKernel, fetchOver, type KernelHandle } from "unkernel/web";
 import kernelUrl from "unkernel/unkernel.wasm?url";
 import type {
 	SandboxExecuteCommandRequest,
@@ -41,6 +41,8 @@ import {
 } from "./sandbox-registry";
 import { guestWorkspacePath, SandboxProcesses } from "./sandbox-processes";
 import { createSandboxWorkspace } from "./sandbox-workspace";
+import { cookieConnect } from "./sandbox-cookie-transport";
+import { PreviewCookieJar } from "./sandbox-cookies";
 import { prepareSandboxSnapshot } from "./sandbox-snapshot";
 import { checkSandboxPort, SandboxServers } from "./sandbox-servers";
 import { inlineClassicScripts } from "../../../public/sandbox-linux/preview-document.js";
@@ -119,6 +121,13 @@ async function requestServer(
 	};
 }
 
+/** A page's request that must not carry cookies (fetch's credentials: "omit"). */
+const OMIT_CREDENTIALS = "x-memorall-credentials";
+/** Where a page's document.cookie writes reach the preview's cookie jar. */
+const COOKIE_PATH = "/__memorall_cookies__";
+/** The cookies a page's script may read, sent with each relayed response. */
+const COOKIE_HEADER = "x-memorall-cookies";
+
 async function proxyGuestPreview(
 	vm: KernelHandle,
 	request: Pick<
@@ -126,8 +135,9 @@ async function proxyGuestPreview(
 		"port" | "method" | "path" | "headers" | "body"
 	>,
 	signal: AbortSignal,
+	cookies?: PreviewCookieJar,
 ) {
-	const { port, method, path, headers } = request;
+	const { port, method, path } = request;
 	checkSandboxPort(port);
 	if (
 		!path.startsWith("/") ||
@@ -136,13 +146,31 @@ async function proxyGuestPreview(
 		)
 	)
 		throw new Error("Invalid Linux preview request.");
+	const headers = { ...request.headers };
+	const omit = headers[OMIT_CREDENTIALS] === "omit";
+	delete headers[OMIT_CREDENTIALS];
+	const jar = omit ? undefined : cookies;
 	const url = new URL(`http://127.0.0.1:${port}${path}`);
-	const response = await vm.fetch(url, {
+	const init = {
 		method,
 		headers,
 		body: request.body ?? undefined,
 		signal,
-	});
+	};
+	// Cookies go on the wire: a browser's Request and Response drop them.
+	const response = jar
+		? await fetchOver(
+				cookieConnect(
+					(guestPort, options) => vm.connect(guestPort, options),
+					jar.header(path),
+					(values) => {
+						for (const value of values) jar.setFromResponse(value, path);
+					},
+				),
+				url,
+				init,
+			)
+		: await vm.fetch(url, init);
 	const chunks: Uint8Array<ArrayBuffer>[] = [];
 	let size = 0;
 	const reader = response.body?.getReader();
@@ -160,12 +188,27 @@ async function proxyGuestPreview(
 			await reader.cancel();
 		}
 	}
+	const responseHeaders: Record<string, string> = {};
+	response.headers.forEach((value, name) => {
+		if (name !== "set-cookie") responseHeaders[name] = value;
+	});
 	return {
 		status: response.status,
+		statusText: response.statusText,
+		headers: responseHeaders,
 		contentType: response.headers.get("content-type"),
 		location: response.headers.get("location"),
 		body: await new Blob(chunks).arrayBuffer(),
+		cookies: cookies?.visible() ?? [],
 	};
+}
+
+function base64(body: ArrayBuffer) {
+	const bytes = new Uint8Array(body);
+	let text = "";
+	for (let offset = 0; offset < bytes.length; offset += 0x8000)
+		text += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+	return btoa(text);
 }
 
 self.addEventListener(
@@ -173,6 +216,8 @@ self.addEventListener(
 	({ data: port }: MessageEvent<MessagePort>) => {
 		const workspace = createSandboxWorkspace();
 		const displayFrames = new LinuxDisplayFrames();
+		// The guest's servers' cookies, for its pages in the computer's browser.
+		const cookies = new PreviewCookieJar();
 		const logs: SandboxLogEntry[] = [];
 		const log = (entries: SandboxLogEntry[]) => {
 			logs.push(...entries);
@@ -431,7 +476,40 @@ self.addEventListener(
 					!(await initialized).servers.authorized(request.port, request.token)
 				)
 					throw new Error("The Linux preview grant expired.");
-				return proxyGuestPreview(await vm, request, signal);
+				return proxyGuestPreview(await vm, request, signal, cookies);
+			},
+			// Requests a guest page makes in the computer's browser, relayed by
+			// the window that embeds it (the page's origin is opaque, so the
+			// preview service worker does not see them).
+			"server.handleSwRequest": async (params, { signal }) => {
+				const { port, method, path, headers, body } =
+					params as SandboxHandleSwRequestPayload;
+				const visible = () =>
+					encodeURIComponent(JSON.stringify(cookies.visible()));
+				if (path === COOKIE_PATH && method === "PUT") {
+					const { text, documentPath } = JSON.parse(
+						new TextDecoder().decode(body ?? new ArrayBuffer(0)),
+					) as { text: string; documentPath: string };
+					cookies.setFromScript(String(text), String(documentPath || "/"));
+					return {
+						statusCode: 204,
+						statusMessage: "No Content",
+						headers: { [COOKIE_HEADER]: visible() },
+						bodyBase64: "",
+					};
+				}
+				const response = await proxyGuestPreview(
+					await vm,
+					{ port, method, path, headers: headers ?? {}, body },
+					signal,
+					cookies,
+				);
+				return {
+					statusCode: response.status,
+					statusMessage: response.statusText,
+					headers: { ...response.headers, [COOKIE_HEADER]: visible() },
+					bodyBase64: base64(response.body),
+				};
 			},
 			"preview.document": async (params, { signal }) => {
 				const { port, path = "/" } = params as SandboxServerRequest;
@@ -447,6 +525,7 @@ self.addEventListener(
 							body: null,
 						},
 						signal,
+						cookies,
 					);
 				const response = await fetchAsset(path);
 				if (!/^text\/html\b/i.test(response.contentType ?? ""))

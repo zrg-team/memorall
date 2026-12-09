@@ -14,7 +14,7 @@ export const LINUX_APPS = {
 		group: "browsers",
 		disabled: true,
 	},
-	docker: { title: "Docker", mode: "service", group: "linux", disabled: true },
+	docker: { title: "Docker", mode: "terminal", group: "linux" },
 	claudeCode: {
 		title: "Claude Code",
 		mode: "terminal",
@@ -65,7 +65,7 @@ export const isLinuxApp = (app: string): app is LinuxApp =>
 export const isLinuxAppEnabled = (app: LinuxApp): boolean =>
 	!("disabled" in LINUX_APPS[app]);
 export const isLinuxLaunchApp = (app: string): app is LinuxLaunchApp =>
-	isLinuxApp(app) && LINUX_APPS[app].mode !== "service";
+	isLinuxApp(app);
 export const isLinuxX11App = (app: string): app is LinuxX11App =>
 	isLinuxApp(app) && LINUX_APPS[app].mode === "x11";
 export const isLinuxGraphicalApp = (app: string): app is LinuxGraphicalApp =>

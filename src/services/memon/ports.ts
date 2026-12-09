@@ -5,6 +5,7 @@ import { platform } from "@/platform/current";
 import { getLocalTimezone } from "@/services/cron-jobs/cron-expression";
 import type { CronJob } from "@/services/database/types";
 import { documentFileSystemService } from "@/services/filesystem/document-filesystem";
+import { isLinuxLaunchApp } from "@/services/sandbox-container/linux-apps";
 import {
 	extractPercent,
 	extractZip,
@@ -693,6 +694,14 @@ export const createMemonDownloadPort = (): MemonDownloadPort => ({
 	},
 });
 
+/** The sandbox service that runs the Linux guest, loaded when first used. */
+const linuxSandbox = async () => {
+	const { SandboxContainerServiceMain } = await import(
+		"@/services/sandbox-container/sandbox-container-service-main"
+	);
+	return SandboxContainerServiceMain.getInstance();
+};
+
 export const createMemonPorts = (
 	overrides: Partial<MemonPorts> = {},
 	/** The one way the computer's apps reach the models (metered). */
@@ -738,6 +747,56 @@ export const createMemonPorts = (
 								if (state && !settled) onProgress(state.progress);
 							}
 							await installing;
+						},
+						terminal: {
+							async open(app, cwd, { cols, rows }) {
+								if (!isLinuxLaunchApp(app))
+									throw new Error("This Linux app does not open in a window.");
+								return (await linuxSandbox()).openLinuxApp({
+									app,
+									cwd,
+									cols,
+									rows,
+								});
+							},
+							async read(commandId, offset, waitMs) {
+								const output = await (await linuxSandbox()).listenCommand({
+									commandId,
+									offset,
+									waitTimeoutMs: waitMs,
+								});
+								const text = output.chunks
+									? output.chunks
+											.map((chunk) => chunk.stdout + chunk.stderr)
+											.join("")
+									: output.stdout + output.stderr;
+								return {
+									text,
+									nextOffset: output.nextOffset,
+									completed: output.completed,
+								};
+							},
+							async write(commandId, input) {
+								await (await linuxSandbox()).sendCommandInput({
+									commandId,
+									input,
+									appendNewline: false,
+								});
+							},
+							async resize(commandId, cols, rows) {
+								await (await linuxSandbox()).request(
+									"linuxApps.resizeTerminal",
+									{ commandId, cols, rows },
+								);
+							},
+						},
+						async close(app) {
+							if (!isLinuxLaunchApp(app)) return;
+							await (await linuxSandbox()).request(
+								"linuxApps.close",
+								{ app },
+								360_000,
+							);
 						},
 					}
 				: undefined),

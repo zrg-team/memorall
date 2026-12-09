@@ -196,6 +196,9 @@ public/vendors/chevrotain/
 public/vendors/hyperframes/CustomEase.min.js
 public/vendors/hyperframes/fonts/
 public/vendors/fx/
+public/sandbox-linux/es-module-shims.js
+public/sandbox-linux/es-module-shims.LICENSE
+public/sandbox-linux/preview-bridge.js
 # Hosted apps, built from a pinned upstream by tools/build-hosted-apps.mjs.
 public/vendors/apps/
 artifacts/qa/

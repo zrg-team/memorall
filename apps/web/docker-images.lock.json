@@ -1,0 +1,246 @@
+{
+	"base": "https://zrg-team.github.io/memorall-assets/docker/",
+	"platform": "linux/arm64",
+	"images": {
+		"library/alpine": {
+			"latest": "sha256:ca854714302d4ae20c984954864dd1e314230ddbf2164d78300429d975f9c306"
+		},
+		"library/busybox": {
+			"latest": "sha256:365a051f12e05767b598e643676f14a450fb678a75ccf2beb0052c95d5c73b83"
+		},
+		"library/nginx": {
+			"alpine": "sha256:0479a5870f142f22fef1c11983253f4dee7fb63ed3e5483e751950493cd7812d"
+		},
+		"library/postgres": {
+			"alpine": "sha256:8d6fe3dda06d1af2e26461eccc8f6156da9e2032484c857650ea643dece980df"
+		},
+		"library/redis": {
+			"alpine": "sha256:7477cffdefe5e4f27fc5ed5856e1a67c0e8748c31b0913c91d5012184c7acbb6"
+		},
+		"library/node": {
+			"lts-alpine": "sha256:6f1cf0d806fd6aca7a9f10de5f02fa0fa9a63d27b42ff073159aae3168e92be3"
+		},
+		"library/python": {
+			"alpine": "sha256:4162358953e30e37a58ca2ac758185abc36e3cff55874760b54accce540a5ee9"
+		}
+	},
+	"manifests": {
+		"sha256:ca854714302d4ae20c984954864dd1e314230ddbf2164d78300429d975f9c306": {
+			"mediaType": "application/vnd.oci.image.manifest.v1+json",
+			"size": 1025,
+			"repository": "library/alpine"
+		},
+		"sha256:365a051f12e05767b598e643676f14a450fb678a75ccf2beb0052c95d5c73b83": {
+			"mediaType": "application/vnd.oci.image.manifest.v1+json",
+			"size": 610,
+			"repository": "library/busybox"
+		},
+		"sha256:0479a5870f142f22fef1c11983253f4dee7fb63ed3e5483e751950493cd7812d": {
+			"mediaType": "application/vnd.oci.image.manifest.v1+json",
+			"size": 2499,
+			"repository": "library/nginx"
+		},
+		"sha256:8d6fe3dda06d1af2e26461eccc8f6156da9e2032484c857650ea643dece980df": {
+			"mediaType": "application/vnd.oci.image.manifest.v1+json",
+			"size": 2493,
+			"repository": "library/postgres"
+		},
+		"sha256:7477cffdefe5e4f27fc5ed5856e1a67c0e8748c31b0913c91d5012184c7acbb6": {
+			"mediaType": "application/vnd.oci.image.manifest.v1+json",
+			"size": 2291,
+			"repository": "library/redis"
+		},
+		"sha256:6f1cf0d806fd6aca7a9f10de5f02fa0fa9a63d27b42ff073159aae3168e92be3": {
+			"mediaType": "application/vnd.oci.image.manifest.v1+json",
+			"size": 1530,
+			"repository": "library/node"
+		},
+		"sha256:4162358953e30e37a58ca2ac758185abc36e3cff55874760b54accce540a5ee9": {
+			"mediaType": "application/vnd.oci.image.manifest.v1+json",
+			"size": 1736,
+			"repository": "library/python"
+		}
+	},
+	"blobs": {
+		"sha256:1c3ba173e3fb1617630b113a9388a568220cb505b52e5b356d637105925ea999": {
+			"size": 627,
+			"parts": 1,
+			"repository": "library/alpine"
+		},
+		"sha256:9da433b04da59ef99c04cb4adb18de4b272fa6f5116efa4eb779876d95e50f39": {
+			"size": 4205320,
+			"parts": 1,
+			"repository": "library/python"
+		},
+		"sha256:d2482869a6b838d3b4c9cad0c8085c06277909482771eb525d298fc3a7d07927": {
+			"size": 477,
+			"parts": 1,
+			"repository": "library/busybox"
+		},
+		"sha256:55d2dadd4bbc7132e31b89f47d8f7cc517cac013563328b707c933d42c4a2c07": {
+			"size": 1915390,
+			"parts": 1,
+			"repository": "library/busybox"
+		},
+		"sha256:7f2d42982b61384c4808f31f7215d19db7ceed3056dc680b84be5790b0cb4c39": {
+			"size": 12341,
+			"parts": 1,
+			"repository": "library/nginx"
+		},
+		"sha256:b90627b8f4292fd3cb63f0f27f0b11c37f04ba88ef3b78d4948ea0ace18c85e9": {
+			"size": 4190595,
+			"parts": 1,
+			"repository": "library/nginx"
+		},
+		"sha256:6d14a3e596f278fbe99f7c3e405390684e93451e9cf35c816e52c210191f622c": {
+			"size": 4735510,
+			"parts": 1,
+			"repository": "library/nginx"
+		},
+		"sha256:ae710004b1edc1315170e70d34d6dbefb56737bf89dd37ad6fdf641fd7b13bb0": {
+			"size": 628,
+			"parts": 1,
+			"repository": "library/nginx"
+		},
+		"sha256:e7bda7a8a8370353a9dd17ea1febddc631e65d7c439308a15ede3cf586c1747f": {
+			"size": 963,
+			"parts": 1,
+			"repository": "library/nginx"
+		},
+		"sha256:a92e12d42cfdc2e3d405fc7cd8905f7ef9d1fe5d00b759696ff38b38fd80e044": {
+			"size": 404,
+			"parts": 1,
+			"repository": "library/nginx"
+		},
+		"sha256:cb328168f337d311718ae5e6e342b1156175e4dabbd0350e98ce27bbd80ebea5": {
+			"size": 1209,
+			"parts": 1,
+			"repository": "library/nginx"
+		},
+		"sha256:1a46f3b7807fd49b508752150adefbf290fff1035ad8698d6ec98355a7f7b0b5": {
+			"size": 1398,
+			"parts": 1,
+			"repository": "library/nginx"
+		},
+		"sha256:bbafeec41f96c994d0421c3f4d1a73697e0ba9f2b1ee72d2bf54f0c41e530404": {
+			"size": 20113416,
+			"parts": 1,
+			"repository": "library/nginx"
+		},
+		"sha256:86708a4f71e8295b4474063991efa57aa0a60f3d1272089257cb9590c0f24af7": {
+			"size": 8321,
+			"parts": 1,
+			"repository": "library/postgres"
+		},
+		"sha256:86161ad21b46000a45a772b429e1df6779530b1899ee36502e6e44d4728a9fc9": {
+			"size": 1002,
+			"parts": 1,
+			"repository": "library/postgres"
+		},
+		"sha256:64424fb72079b5f0afd9330421020fcb698d180b2dd0c8b691713efdee7b33d1": {
+			"size": 852799,
+			"parts": 1,
+			"repository": "library/postgres"
+		},
+		"sha256:5836d27c672aa083a779ef6f72256d0f95018f65179f333c4928ddbff4425ea8": {
+			"size": 116,
+			"parts": 1,
+			"repository": "library/postgres"
+		},
+		"sha256:cf612bdb1d57b6e5696e570571806143de21bd39de7e7d2f10b8763297567ce1": {
+			"size": 116669988,
+			"parts": 3,
+			"repository": "library/postgres"
+		},
+		"sha256:ca27f3b4f06cbf60a14f16672c34b89178ec303d0748abe3222698e8b40085ce": {
+			"size": 21194,
+			"parts": 1,
+			"repository": "library/postgres"
+		},
+		"sha256:bac31df7f4ed72a608b0ddc3c4310cb1183e26509463299ee7c783e9dce46dd6": {
+			"size": 6107,
+			"parts": 1,
+			"repository": "library/postgres"
+		},
+		"sha256:b3378a65f40091f0f573998951fd65314f1a1184c67e74855699ce57504c4cba": {
+			"size": 185,
+			"parts": 1,
+			"repository": "library/postgres"
+		},
+		"sha256:31809a2a9162194b8e5874aef3551d0275fd9808669bed2106e3c1bccaf1ea92": {
+			"size": 6921,
+			"parts": 1,
+			"repository": "library/redis"
+		},
+		"sha256:0aeae9e5c96856ad8a51ac2a81bf4ce73766c2199992b92fd9302dd7ec7a38de": {
+			"size": 4190221,
+			"parts": 1,
+			"repository": "library/redis"
+		},
+		"sha256:13fa0cbbdf8a737b7b24bfd806e1030c540096ac1b807a03c31fee9b3ac2c042": {
+			"size": 949,
+			"parts": 1,
+			"repository": "library/redis"
+		},
+		"sha256:8f325527261253a99ee7eec4b2a0d12bb7a8a0a55a310c5b07241549ccfd6b52": {
+			"size": 202979,
+			"parts": 1,
+			"repository": "library/redis"
+		},
+		"sha256:15025b4fbc096fd5d4b5ca3babb45ae469c24753771600b3b5af64ef6f2387f3": {
+			"size": 40857613,
+			"parts": 1,
+			"repository": "library/redis"
+		},
+		"sha256:05af56ae379399beb99f02e27c7f988a2dc17a095841f3b32dae51269660293e": {
+			"size": 100,
+			"parts": 1,
+			"repository": "library/redis"
+		},
+		"sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1": {
+			"size": 32,
+			"parts": 1,
+			"repository": "library/redis"
+		},
+		"sha256:d88a682155d9ee98010293f3bd63f9ec8a2821adfb97d32b56de68475268409f": {
+			"size": 2183,
+			"parts": 1,
+			"repository": "library/redis"
+		},
+		"sha256:a670a66c68ec95ee0aaa716317d5ae5df6e8b125a3a0c21db4cfec4cc2335289": {
+			"size": 5052,
+			"parts": 1,
+			"repository": "library/node"
+		},
+		"sha256:fa3bc4518bbdadf8be6ec428ff786d1fc86f9d1923cc56ca4f2dd885ff53169b": {
+			"size": 63933148,
+			"parts": 2,
+			"repository": "library/node"
+		},
+		"sha256:1c9794b17301efc7cb02e1cca36f43477e2a873340c06203195d78b12bedcba8": {
+			"size": 446,
+			"parts": 1,
+			"repository": "library/node"
+		},
+		"sha256:b5fb037d07d904152570a48c049d8ddd15b0c2f568b67c3d9dbc1f3d2c2ce358": {
+			"size": 4882,
+			"parts": 1,
+			"repository": "library/python"
+		},
+		"sha256:39cdd8bdb0445a950b644457508db7b8bec4c19140bd554052350dfba23426f5": {
+			"size": 415583,
+			"parts": 1,
+			"repository": "library/python"
+		},
+		"sha256:80d9f9fb1a93898c2315ab9593472f42aa253476a90b8b1be71fa73728993b0b": {
+			"size": 15623409,
+			"parts": 1,
+			"repository": "library/python"
+		},
+		"sha256:c8b5059c1bc6fea76f6a05b9fd21d2e20a56acb8e9dccf71c98412dcbafe7fb2": {
+			"size": 249,
+			"parts": 1,
+			"repository": "library/python"
+		}
+	}
+}

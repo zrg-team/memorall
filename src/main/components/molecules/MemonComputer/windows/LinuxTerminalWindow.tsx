@@ -2,36 +2,43 @@ import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/main/components/ui/button";
+import type { MemonLinuxTerminalState } from "@/services/memon/apps/linux/terminal-sessions";
 import {
 	LINUX_APPS,
 	type LinuxTerminalApp,
 } from "@/services/sandbox-container/linux-apps";
 import { SandboxContainerServiceMain } from "@/services/sandbox-container/sandbox-container-service-main";
+import type { MemonSend } from "../types";
 
+/**
+ * A Linux terminal app's window. The computer runs the app (so the agent
+ * can use it too, shown or not); this window shows its process and types
+ * into it.
+ */
 export function LinuxTerminalWindow({
 	app,
-	cwd,
+	machineKey,
+	state,
+	send,
 }: {
 	app: LinuxTerminalApp;
-	cwd: string;
+	machineKey: string;
+	state: MemonLinuxTerminalState | undefined;
+	send: MemonSend;
 }) {
 	const { t } = useTranslation("common");
 	const title = LINUX_APPS[app].title;
 	const host = useRef<HTMLDivElement>(null);
-	const [retry, setRetry] = useState(0);
-	const [status, setStatus] = useState<"starting" | "running" | "closed">(
-		"starting",
-	);
-	const [error, setError] = useState<string>();
+	const terminalRef = useRef<Terminal | null>(null);
+	const commandId = state?.status === "running" ? state.commandId : undefined;
+
+	// The terminal, laid out in the window; its size goes to the app.
 	useEffect(() => {
 		const element = host.current;
 		if (!element) return;
-		let disposed = false;
-		let commandId: string | undefined;
-		const sandbox = SandboxContainerServiceMain.getInstance();
 		const terminal = new Terminal({
 			fontFamily: '"IBM Plex Mono", monospace',
 			fontSize: 12,
@@ -45,82 +52,76 @@ export function LinuxTerminalWindow({
 		terminal.loadAddon(new WebLinksAddon());
 		terminal.open(element);
 		fit.fit();
+		terminalRef.current = terminal;
 		const observer = new ResizeObserver(() => fit.fit());
 		observer.observe(element);
+		const resize = terminal.onResize(({ cols, rows }) => {
+			void send("linuxTerminal.resize", { key: machineKey, app, cols, rows });
+		});
+		void send("linuxTerminal.resize", {
+			key: machineKey,
+			app,
+			cols: terminal.cols,
+			rows: terminal.rows,
+		});
+		return () => {
+			observer.disconnect();
+			resize.dispose();
+			terminal.dispose();
+			terminalRef.current = null;
+		};
+	}, [app, machineKey, send]);
+
+	// The app's process: its output so far and as it comes, and the user's keys.
+	useEffect(() => {
+		const terminal = terminalRef.current;
+		if (!terminal || !commandId) return;
+		let disposed = false;
+		const sandbox = SandboxContainerServiceMain.getInstance();
+		terminal.reset();
 		let writes: Promise<unknown> = Promise.resolve();
 		const input = terminal.onData((data) => {
-			const id = commandId;
-			if (!id) return;
 			writes = writes
 				.then(() =>
 					disposed
 						? undefined
 						: sandbox.sendCommandInput({
-								commandId: id,
+								commandId,
 								input: data,
 								appendNewline: false,
 							}),
 				)
 				.catch(() => undefined);
 		});
-		const resize = terminal.onResize(({ cols, rows }) => {
-			if (commandId)
-				void sandbox
-					.request("linuxApps.resizeTerminal", { commandId, cols, rows })
-					.catch(() => undefined);
-		});
-		setStatus("starting");
-		setError(undefined);
+		terminal.focus();
 		void (async () => {
-			try {
-				const result = await sandbox.openLinuxApp({
-					app,
-					cwd,
-					cols: terminal.cols,
-					rows: terminal.rows,
-				});
-				if (disposed) return;
-				commandId = result.commandId;
-				setStatus("running");
-				terminal.focus();
-				let offset = 0;
-				while (!disposed) {
-					const output = await sandbox.listenCommand({
-						commandId,
-						offset,
-						waitTimeoutMs: 1_200,
-					});
-					if (disposed) return;
-					if (output.chunks)
-						for (const chunk of output.chunks)
-							terminal.write(chunk.stdout + chunk.stderr);
-					else terminal.write(output.stdout + output.stderr);
-					offset = output.nextOffset;
-					if (output.completed) {
-						setStatus("closed");
-						return;
-					}
-				}
-			} catch (cause) {
-				if (disposed) return;
-				setError(cause instanceof Error ? cause.message : String(cause));
-				setStatus("closed");
+			let offset = 0;
+			while (!disposed) {
+				const output = await sandbox
+					.listenCommand({ commandId, offset, waitTimeoutMs: 1_200 })
+					.catch(() => null);
+				if (disposed || !output) return;
+				if (output.chunks)
+					for (const chunk of output.chunks)
+						terminal.write(chunk.stdout + chunk.stderr);
+				else terminal.write(output.stdout + output.stderr);
+				offset = output.nextOffset;
+				if (output.completed) return;
 			}
 		})();
 		return () => {
 			disposed = true;
-			observer.disconnect();
 			input.dispose();
-			resize.dispose();
-			terminal.dispose();
 		};
-	}, [app, cwd, retry]);
+	}, [commandId]);
+
+	const status = state?.status ?? "starting";
 	return (
 		<div className="flex min-h-0 flex-1 flex-col bg-[#18181e] text-zinc-200">
 			{status !== "running" && (
 				<div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-3 py-2 text-xs">
-					<p role={error ? "alert" : "status"}>
-						{error ??
+					<p role={state?.error ? "alert" : "status"}>
+						{state?.error ??
 							(status === "starting"
 								? t("memonComputer.linuxApp.starting", { app: title })
 								: t("memonComputer.linuxApp.closed", { app: title }))}
@@ -130,7 +131,7 @@ export function LinuxTerminalWindow({
 							type="button"
 							variant="outline"
 							size="sm"
-							onClick={() => setRetry((value) => value + 1)}
+							onClick={() => void send("window.open", { key: machineKey, app })}
 						>
 							{t("memonComputer.windowRetry")}
 						</Button>

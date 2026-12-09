@@ -76,6 +76,55 @@ describe("embedded page addresses", () => {
 			iframe.remove();
 		}
 	});
+	it("asks a Linux guest's opaque page through its bridge", async () => {
+		const iframe = document.createElement("iframe");
+		iframe.src =
+			"http://127.0.0.1:4173/studio/sandbox-linux/0f0e0d0c-0b0a-4909-8807-060504030201/3002/";
+		document.body.appendChild(iframe);
+		const send = vi
+			.spyOn(iframe.contentWindow!, "postMessage")
+			.mockImplementation(() => undefined);
+		try {
+			const result = frameOutline(iframe);
+			const [request, target] = send.mock.calls[0]!;
+			// The page's origin is opaque: addressed as "*", it answers as "null".
+			expect(target).toBe("*");
+			expect(request).toMatchObject({
+				type: "memorall-preview-request",
+				operation: "outline",
+			});
+			const response = {
+				type: "memorall-preview-response",
+				id: request.id,
+				result: { ...hostOutline, url: "http://localhost:3002/notes" },
+			};
+			let resolved = false;
+			void Promise.resolve(result).then(() => {
+				resolved = true;
+			});
+			// Only the frame's own window answers for its page.
+			window.dispatchEvent(
+				new MessageEvent("message", {
+					source: window,
+					origin: "null",
+					data: response,
+				}),
+			);
+			await Promise.resolve();
+			expect(resolved).toBe(false);
+			window.dispatchEvent(
+				new MessageEvent("message", {
+					source: iframe.contentWindow,
+					origin: "null",
+					data: response,
+				}),
+			);
+			expect((await result).url).toBe("http://localhost:3002/notes");
+		} finally {
+			send.mockRestore();
+			iframe.remove();
+		}
+	});
 	it("maps local addresses and the sandbox's own urls to servers", () => {
 		expect(isLocalAddress("localhost:3000/todos")).toBe(true);
 		expect(isLocalAddress("example.com")).toBe(false);
@@ -108,15 +157,27 @@ describe("embedded browser port", () => {
 		document.body.innerHTML = "";
 	});
 
-	it("opens only servers of the computer, in a hidden frame of its own", async () => {
-		const port = createMemonEmbeddedPort(async () => sandbox(), {
+	it("opens only servers of the computer, and loads a page no window shows in a hidden frame", async () => {
+		const host = sandbox();
+		const port = createMemonEmbeddedPort(async () => host, {
 			readyTimeoutMs: 5,
+			claimWaitMs: 20,
 		});
 		await expect(port.open("https://example.com/", {})).rejects.toThrow(
 			"https://example.com/ is not a server in this computer.",
 		);
+		host.getServerRenderUrl.mockRejectedValueOnce(
+			new Error("Connection refused"),
+		);
+		await expect(port.open("http://localhost:4000/", {})).rejects.toThrow(
+			"Connection refused",
+		);
 		const opened = await port.open("http://localhost:3000/", {});
 		expect(opened.url).toBe("http://localhost:3000/");
+		// The tab is there before its page: the window that shows it loads it.
+		expect(document.querySelectorAll("iframe")).toHaveLength(0);
+		// No window took it: the computer loads it for the agent's read.
+		await port.outline(opened.sessionId);
 		expect(document.querySelectorAll("iframe")).toHaveLength(1);
 		expect(await port.servers()).toEqual([3000, 5173]);
 		await port.close(opened.sessionId);
@@ -126,6 +187,7 @@ describe("embedded browser port", () => {
 	it("reads and drives the page the Computer window shows while it shows it", async () => {
 		const port = createMemonEmbeddedPort(async () => sandbox(), {
 			readyTimeoutMs: 5,
+			claimWaitMs: 20,
 		});
 		const { sessionId } = await port.open("http://localhost:3000/", {});
 		const host = {

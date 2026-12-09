@@ -1,4 +1,5 @@
 import { formatPageOutline } from "@/co-agent/dom/page-outline";
+import { isLinuxTerminalApp } from "@/services/sandbox-container/linux-apps";
 import { renderViewText } from "./app-kit/render-text";
 import { isKitApp, MEMON_KIT_APPS } from "./apps";
 import {
@@ -405,6 +406,59 @@ const installingBrief = (snapshot: MemonMachineSnapshot): string => {
 		.join(", ")}`;
 };
 
+// ── Linux apps ───────────────────────────────────────────────────────────
+
+/** A Linux app window's ref: window w12 is l12. */
+export const linuxWindowRef = (window: MemonWindowState): string =>
+	`l${window.id.slice(1)}`;
+
+/** A Linux terminal app's output, newest at the bottom. */
+const linuxTerminalBody = (
+	snapshot: MemonMachineSnapshot,
+	window: MemonWindowState,
+): ScrollBody | null => {
+	const state = isLinuxTerminalApp(window.app)
+		? snapshot.linuxTerminals?.[window.app]
+		: undefined;
+	return state
+		? { lines: state.lines, room: WINDOW_PAGE_CHARS, tail: true }
+		: null;
+};
+
+/**
+ * A Linux app's window. A terminal app (Bun, psql, htop…) reads as its
+ * screen, with one ref that takes typing and keys as the window's user does.
+ */
+const linuxAppLines = (
+	snapshot: MemonMachineSnapshot,
+	window: MemonWindowState,
+	scroll: number,
+): string[] => {
+	const label = windowLabel(window);
+	const ref = linuxWindowRef(window);
+	if (!isLinuxTerminalApp(window.app)) {
+		return [
+			`── ${window.id} ${label} · a graphical Linux app`,
+			`[${ref}] ${label} draws its own window: the user sees and uses it there.`,
+		];
+	}
+	const state = snapshot.linuxTerminals?.[window.app];
+	const lines = [`── ${window.id} ${label} · ${state?.status ?? "starting"}`];
+	if (state?.error) lines.push(`error: ${state.error}`);
+	if (!state || state.status === "starting") return [...lines, "(starting…)"];
+	if (state.status === "closed") {
+		return [...lines, `(${label} has exited; memon_window opens it again)`];
+	}
+	const body = linuxTerminalBody(snapshot, window);
+	return [
+		...lines,
+		`[${ref}] terminal ${state.cols}×${state.rows}: memon_act { ref: "${ref}", action: "type", text } types into it (a line break presses Enter); action "press" sends one key (Enter, Tab, Escape, ArrowUp, F10, Control+c, q).`,
+		...(body?.lines.length
+			? scrolledLines(body, scroll)
+			: ["(nothing on the screen yet)"]),
+	];
+};
+
 // ── Terminal ─────────────────────────────────────────────────────────────
 
 const terminalLine = (line: MemonTerminalLine): string =>
@@ -551,8 +605,12 @@ const briefLine = (
 ): string => {
 	const min = window.minimized ? " (minimized)" : "";
 	const app = window.app;
-	if (isMemonLinuxApp(app))
-		return `── ${window.id} ${windowLabel(window)}${min}`;
+	if (isMemonLinuxApp(app)) {
+		const status = isLinuxTerminalApp(app)
+			? (snapshot.linuxTerminals?.[app]?.status ?? "starting")
+			: "graphical";
+		return `── ${window.id} ${windowLabel(window)}${min} · ${status} · [${linuxWindowRef(window)}]`;
+	}
 	if (isHostedAppId(app)) return hostedBrief(snapshot, { ...window, app }, min);
 	switch (app) {
 		case "browser": {
@@ -709,9 +767,9 @@ const fullLines = (
 	snapshot: MemonMachineSnapshot,
 	window: MemonWindowState,
 ): string[] => {
-	if (isMemonLinuxApp(window.app))
-		return [`── ${window.id} ${windowLabel(window)}`];
 	const scroll = window.scroll ?? 0;
+	if (isMemonLinuxApp(window.app))
+		return linuxAppLines(snapshot, window, scroll);
 	if (isHostedApp(window)) return hostedLines(snapshot, window, scroll);
 	// Apps built with the kit: the window's own controls, with their refs.
 	if (isKitApp(window.app)) {
@@ -843,10 +901,6 @@ const fullLines = (
 		}
 		case "terminal":
 			return terminalLines(window.id, snapshot.terminal, snapshot.home, scroll);
-		case "appStore":
-			return [
-				`── ${window.id} ${windowLabel(window)}${installingBrief(snapshot)}`,
-			];
 		case "pi":
 			return piCodeLines(snapshot, window.id, scroll);
 		case "fx":
@@ -885,6 +939,7 @@ const scrollBodyOf = (
 	snapshot: MemonMachineSnapshot,
 	window: MemonWindowState,
 ): ScrollBody | null => {
+	if (isMemonLinuxApp(window.app)) return linuxTerminalBody(snapshot, window);
 	if (isKitApp(window.app)) {
 		const app = MEMON_KIT_APPS[window.app];
 		return {

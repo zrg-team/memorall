@@ -1,4 +1,8 @@
 import { fetchRoutes, type KernelHandle } from "unkernel/web";
+import {
+	DOCKER_REGISTRY_HOST,
+	serveDockerRegistry,
+} from "./sandbox-docker-registry";
 import type {
 	SandboxNetworkFetchRequest,
 	SandboxNpmInstallRequest,
@@ -53,6 +57,7 @@ function registryFetch(
 
 export function createSandboxNetwork() {
 	return fetchRoutes(undefined, {
+		[DOCKER_REGISTRY_HOST]: serveDockerRegistry,
 		[REGISTRY_HOST]: async (request) => {
 			const url = new URL(request.url);
 			const upstream = new URL(url.pathname + url.search, REGISTRY);

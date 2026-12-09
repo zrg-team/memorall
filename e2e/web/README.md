@@ -49,8 +49,8 @@ yarn dev:web
    `Linux aarch64`. Open **App Store** from the dock to install an app.
 
 The terminal, workspace, installed packages, guest-local services and pages,
-and the public npm registry route are available in the guest. Dillo, Firefox,
-Chromium, Ladybird, Docker, and Claude Code are disabled.
+the public npm registry route, and a Docker image registry route are available
+in the guest. Dillo, Firefox, Chromium, Ladybird, and Claude Code are disabled.
 Commands run in Linux PTYs in a browser worker. The synced Documents workspace
 is mounted at `/workspace`. The main tab keeps Linux packages and app profiles
 in browser storage. A concurrent tab gets a private disk.
@@ -99,6 +99,16 @@ Bun runs JavaScript and TypeScript using a pinned ARM64 musl binary staged
 with the other Linux assets. Its license is included in the same asset directory.
 Each installed app gets a desktop shortcut, a dock icon, and its own MemonOS
 window. Shortcuts are stored in the workspace.
+
+The agent uses these apps the way the user does, through its usual tools.
+`memon_screen` shows the App Store with a ref on each Install and Open
+button, and `memon_act` clicks them. A terminal app (Bun, Python, psql,
+htop…) runs while its window is open, whether or not a page shows it, so
+the agent can work with it in the background. The computer keeps the app's
+terminal screen, and the agent reads it as screen text. Window `w12` has
+the ref `l12`. `memon_act` with that ref types text (a line break presses
+Enter) or presses a key such as `Control+c`. Graphical apps show only their
+window's name to the agent for now.
 Go's first full build compiles parts of its standard library in the guest and
 can take several minutes.
 
@@ -134,9 +144,86 @@ node --input-type=module -e "import { prepareUnkernelAssets } from './tools/prep
 Upload the contents of `publish/linux-debian-assets` to the configured
 directory. Serve each file directly from its final HTTPS URL.
 
-HTTP previews use per-server URLs and an opaque browser origin. The preview
-can embed classic scripts from the guest and capture the rendered DOM.
-Module assets and WebSocket and HMR forwarding still need integration.
+HTTP previews use per-server URLs and an opaque browser origin, so a guest
+page cannot read Memorall's storage. Because the page's origin is opaque, the
+preview service worker serves only its HTML. Everything else the page loads
+goes through `public/sandbox-linux/preview-client.js`, which the worker adds to
+the page and which runs first. It sends the page's requests to the window that
+embeds it, and that window asks the guest server. This covers `fetch`,
+`XMLHttpRequest` and `sendBeacon` calls, stylesheets with their `url()` and
+`@import` references, images, media, and classic scripts. ES modules run
+through es-module-shims. A root-relative URL such as `/api/time`, or one like
+`http://localhost:3000/api/time`, reaches the server as it would on the
+server's own origin. Links and forms stay inside the preview.
+
+Cookies work as they would on `localhost`, and every server in the guest
+shares them. The Linux runtime worker keeps the cookie jar. It stores the
+servers' `Set-Cookie` headers, HttpOnly ones included, and sends matching
+cookies with each request, the page's navigations included. It writes them
+on the wire with `fetchOver`, because a browser's `Request` and `Response`
+drop cookie headers. The page's `document.cookie` reads and writes the
+cookies its script may see. The jar lasts until the guest restarts.
+
+While embedded, a page shows the server's own path (`/settings`), not the
+preview's prefix, so client-side routers read their routes as usual. A
+reload or a `location.href = "/login"` then leaves the preview. The
+embedding window reads where the page landed on the app's host and shows
+that path in the preview again.
+
+The agent reads and uses a guest page as it does any other page: it reads the
+outline, clicks and types by ref, and takes pictures. The embedding window
+cannot reach the page's opaque document, so it asks the page. The first time,
+the preview client loads `preview-bridge.js`, which `tools/build-preview-bridge.mjs`
+builds from `src/services/memon/linux-preview-bridge-entry.ts`. The bridge
+answers from the page's own DOM. Pictures are drawn with html-to-image, because
+html2canvas copies a page into a frame that an opaque page cannot read. The
+Browser window loads an embedded tab once and shows a loading note until the
+page is up, and the agent reads that same frame. The computer loads a hidden
+frame of its own only when no window shows the tab.
+
+Some things are not supported yet:
+
+- WebSockets, including HMR.
+- Streamed responses such as server-sent events.
+- In the browser extension, a guest page's own scripts do not run: the
+  extension's content security policy blocks inline, `data:` and `blob:`
+  scripts in its pages. Stylesheets and images still load there.
+
+#### Docker
+
+Docker is an App Store app. Opening it starts dockerd as root from
+`src/platform/browser-sandbox/sandbox-docker.sh`, with its data in
+`/data/docker`. It then opens a shell for the guest user, who is in the
+`docker` group. The daemon keeps running after the window closes, so the
+agent's own commands can use `docker` too.
+
+- Containers run through runc's rootless mode, as the runtime `memorall`.
+  runc fences a container's devices with an eBPF program, and the guest kernel
+  has no `bpf()`.
+- The guest has no bridge or NAT. `docker run` and `docker create` add
+  `--network host` unless a network is given, so a server in a container is at
+  `localhost`.
+- A page cannot reach any registry, because none sends CORS headers. A few
+  official `linux/arm64` images are pinned in `apps/web/docker-images.lock.json`
+  and published as static files on the Pages site of
+  [zrg-team/memorall-assets](https://github.com/zrg-team/memorall-assets).
+  dockerd uses `http://registry.memorall` as its registry mirror, and the
+  runtime worker answers that host from those files
+  (`sandbox-docker-registry.ts`). `docker pull alpine` takes a few seconds.
+  `postgres:alpine` (122 MB) takes about 40 seconds. Other images can come in
+  with `docker load` or `docker import`.
+- cgroup v2 has only the pids controller, so memory and CPU limits do not
+  apply.
+
+To change the images, edit `IMAGES` in `tools/build-docker-images.mjs` and run
+the following commands. Then commit and push the memorall-assets checkout;
+Pages serves its `main` branch. Keep the old files until no deployed build
+uses the old lock.
+
+```sh
+node tools/build-docker-images.mjs --update
+node tools/build-docker-images.mjs --out <memorall-assets checkout>
+```
 
 #### Browser extension
 

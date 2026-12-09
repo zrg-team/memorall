@@ -25,6 +25,14 @@
     - Source: node_modules/libfx/fx-term.wasm
     - Dest:   public/vendors/fx
 
+ 4c. es-module-shims, for ES modules in Linux previews
+    - Source: node_modules/es-module-shims/dist/es-module-shims.js
+    - Dest:   public/sandbox-linux
+
+ 4d. The Linux preview page bridge (what the agent reads and uses)
+    - Source: src/services/memon/linux-preview-bridge-entry.ts
+    - Dest:   public/sandbox-linux/preview-bridge.js
+
  5-6. Sandbox runtime and HyperFrames vendor assets (see inline comments)
 
  7. Patch @hyperframes/player CDN fallback
@@ -36,6 +44,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { build } from "esbuild";
+import { buildPreviewBridge } from "./build-preview-bridge.mjs";
 import { bundlePyodidePackages } from "./pyodide-packages.mjs";
 
 const require = createRequire(import.meta.url);
@@ -579,6 +588,34 @@ async function main() {
 	} else {
 		console.warn("⚠️  libfx fx-term.wasm not found, skipping.\n");
 	}
+
+	// 4c. Copy es-module-shims for Linux previews: a page from the computer's
+	// own server runs its ES modules through it (public/sandbox-linux/).
+	const moduleShimsSrc = path.resolve(
+		process.cwd(),
+		"node_modules/es-module-shims/dist/es-module-shims.js",
+	);
+	if (fs.existsSync(moduleShimsSrc)) {
+		copyFile(
+			moduleShimsSrc,
+			path.resolve(process.cwd(), "public/sandbox-linux/es-module-shims.js"),
+		);
+		// MIT: the license travels with the script it covers.
+		copyFile(
+			path.resolve(process.cwd(), "node_modules/es-module-shims/LICENSE"),
+			path.resolve(
+				process.cwd(),
+				"public/sandbox-linux/es-module-shims.LICENSE",
+			),
+		);
+		console.log("✅ es-module-shims copied.\n");
+	} else {
+		console.warn("⚠️  es-module-shims not found, skipping.\n");
+	}
+
+	// 4d. The page bridge a Linux preview loads when the agent reads or uses
+	// the page (public/sandbox-linux/preview-bridge.js).
+	await buildPreviewBridge();
 
 	// 5. Copy sandbox assets to extension root (for manifest sandbox.pages)
 	// 5a. Bundle almostnode for sandbox runtime core-module shims

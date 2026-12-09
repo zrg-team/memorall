@@ -55,7 +55,6 @@ import {
 	isLinuxGraphicalApp,
 	isLinuxTerminalApp,
 } from "@/services/sandbox-container/linux-apps";
-import { SandboxContainerServiceMain } from "@/services/sandbox-container/sandbox-container-service-main";
 import { logError } from "@/utils/logger";
 import { askInChat, memonWindowTarget } from "./ask-in-chat";
 import { type CaptureCrop, captureComputerScreen } from "./capture-screen";
@@ -464,7 +463,14 @@ export const MemonComputerPanel = React.memo<{
 				/>
 			);
 		if (isLinuxTerminalApp(app))
-			return <LinuxTerminalWindow app={app} cwd={snapshot.home} />;
+			return (
+				<LinuxTerminalWindow
+					app={app}
+					machineKey={key}
+					state={snapshot.linuxTerminals?.[app]}
+					send={send}
+				/>
+			);
 		if (isHostedAppId(app)) {
 			return (
 				<HostedAppWindow
@@ -938,11 +944,7 @@ export const MemonComputerPanel = React.memo<{
 											void send("window.maximize", { key, windowId: window.id })
 										}
 										onClose={() => {
-											const app = window.app;
-											if (isMemonLinuxApp(app) && app !== "docker")
-												void SandboxContainerServiceMain.getInstance()
-													.request("linuxApps.close", { app }, 360_000)
-													.catch(() => undefined);
+											// The computer quits a Linux app as its window closes.
 											// A hosted app saves what it still holds first.
 											void (
 												hostedFrames.current.get(window.id)?.requestClose() ??

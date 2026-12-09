@@ -2120,7 +2120,7 @@ exports[`flows-integrations registered contracts > registers every integrations 
           "type": "string",
         },
         "ref": {
-          "description": "A ref from the latest screen: "b12" (browser), "f3" (files), "e1"/"e2" (editor), or a control of an app window such as "s5" (Studio), "n2" (Tasks), "k3" (Skills), "c1" (Connections), "h4" (Scheduler).",
+          "description": "A ref from the latest screen: "b12" (browser), "f3" (files), "e1"/"e2" (editor), a control of an app window such as "s5" (Studio), "n2" (Tasks), "k3" (Skills), "c1" (Connections), "h4" (Scheduler), "a3" (App Store), or a Linux app window such as "l12" (a terminal app: type text, press keys).",
           "type": "string",
         },
         "region": {
@@ -2356,16 +2356,7 @@ exports[`flows-integrations registered contracts > registers every integrations 
       "description": "Open an app on the computer, a page in the Browser, or a file.",
       "properties": {
         "app": {
-          "description": "The app to open or bring to the front.",
-          "enum": [
-            "browser",
-            "files",
-            "editor",
-            "terminal",
-            "tasks",
-            "visualize",
-            "video",
-          ],
+          "description": "The app to open or bring to the front: "browser", "files", "editor", "terminal", "tasks", "visualize", "video", "appStore" (installs Linux apps), or an installed Linux app by name, such as "node", "bun", "python", "rust", "postgres". A Linux terminal app runs while its window is open; memon_act types into it by its l ref.",
           "type": "string",
         },
         "embedded": {

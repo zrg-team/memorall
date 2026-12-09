@@ -581,6 +581,10 @@ export class SandboxContainerServiceMain implements ISandboxContainerService {
 		headers: Record<string, string>;
 		body: ArrayBuffer | null;
 	}): Promise<SandboxHandleSwRequestResult> {
+		// The Linux guest answers as a real server: an empty file is empty.
+		const linuxGuest = Boolean(
+			!platform.sandboxRuntime && platform.browserSandboxRuntime,
+		);
 		const makeRequest = () =>
 			this.request(
 				"server.handleSwRequest",
@@ -646,6 +650,7 @@ export class SandboxContainerServiceMain implements ISandboxContainerService {
 			}
 
 			if (
+				!linuxGuest &&
 				attempt < EMPTY_LOCAL_BUILD_RETRY_ATTEMPTS &&
 				isLikelyPendingLocalBuildResponse(result, params)
 			) {

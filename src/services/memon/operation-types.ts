@@ -167,6 +167,12 @@ export interface MemonOperationPayloadMap {
 	}>;
 	"window.open": Keyed<{ app: MemonWindowApp }>;
 	"apps.install": Keyed<{ app: MemonLinuxApp }>;
+	/** A Linux terminal app's window laid out its terminal at this size. */
+	"linuxTerminal.resize": Keyed<{
+		app: MemonLinuxApp;
+		cols: number;
+		rows: number;
+	}>;
 	"window.focus": Keyed<{ windowId: string }>;
 	"window.minimize": Keyed<{ windowId: string }>;
 	"window.maximize": Keyed<{ windowId: string }>;

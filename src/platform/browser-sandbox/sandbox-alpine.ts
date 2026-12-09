@@ -3,6 +3,7 @@ import lock from "../../../apps/web/unkernel-alpine.lock.json";
 import nodeRuntime from "./sandbox-node-guest.cjs?raw";
 import desktopLauncher from "./sandbox-desktop.sh?raw";
 import appLauncher from "./sandbox-open-app.sh?raw";
+import dockerLauncher from "./sandbox-docker.sh?raw";
 import mariadbLauncher from "./sandbox-mariadb.sh?raw";
 import openboxConfig from "./sandbox-openbox.xml?raw";
 import postgresLauncher from "./sandbox-postgres.sh?raw";
@@ -113,6 +114,7 @@ export const alpineToolMounts = {
 			"valkey.sh": valkeyLauncher,
 			"postgres.sh": postgresLauncher,
 			"mariadb.sh": mariadbLauncher,
+			"docker.sh": dockerLauncher,
 			"xorg.conf": xorgConfig,
 		}),
 		readOnly: true,

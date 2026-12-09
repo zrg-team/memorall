@@ -19,7 +19,7 @@ const schema = z
 			.string()
 			.optional()
 			.describe(
-				'A ref from the latest screen: "b12" (browser), "f3" (files), "e1"/"e2" (editor), or a control of an app window such as "s5" (Studio), "n2" (Tasks), "k3" (Skills), "c1" (Connections), "h4" (Scheduler).',
+				'A ref from the latest screen: "b12" (browser), "f3" (files), "e1"/"e2" (editor), a control of an app window such as "s5" (Studio), "n2" (Tasks), "k3" (Skills), "c1" (Connections), "h4" (Scheduler), "a3" (App Store), or a Linux app window such as "l12" (a terminal app: type text, press keys).',
 			),
 		action: z
 			.enum([
@@ -310,6 +310,16 @@ const act = async (
 		);
 		return summary || `Updated ${input.ref}.`;
 	}
+	// A Linux app's window (l12 is window w12): a terminal app takes typing
+	// and keys, as its window's user does.
+	if (input.ref && /^l\d+$/.test(input.ref)) {
+		if (input.action !== "type" && input.action !== "press") {
+			throw new Error(
+				`${input.ref} is a Linux app's terminal: type text into it, or press a key.`,
+			);
+		}
+		return machine.actOnLinuxWindow(input.ref, input.action, input.text);
+	}
 	const app = refApp(input.ref);
 	const point =
 		input.x !== undefined || input.y !== undefined
@@ -582,6 +592,9 @@ export const createMemonActTool: ToolFactory<Input> = (): Tool<Input> => ({
 									? `${input.action} at (${input.x}, ${input.y})`
 									: `${input.action}`,
 			(machine) => {
+				// A Linux app window's ref names its window: l12 is w12.
+				const linux = input.ref ? /^l(\d+)$/.exec(input.ref) : null;
+				if (linux) return { windowId: `w${linux[1]}`, ref: input.ref };
 				const app =
 					input.action === "download" ||
 					(input.action === "describe" && (input.path || input.text))

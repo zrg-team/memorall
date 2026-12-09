@@ -1,3 +1,4 @@
+import { platform } from "@/platform/current";
 import { backgroundJob } from "@/services/background-jobs/background-job";
 import { logInfo, logWarn } from "@/utils/logger";
 import { documentFileSystemService } from "@/services/filesystem/document-filesystem";
@@ -325,6 +326,10 @@ export class SandboxContainerServiceProxy implements ISandboxContainerService {
 	): Promise<SandboxHandleSwRequestResult> {
 		const makeRequest = () =>
 			this.request("server.handleSwRequest", params, 120_000);
+		// The Linux guest answers as a real server: an empty file is empty.
+		const linuxGuest = Boolean(
+			!platform.sandboxRuntime && platform.browserSandboxRuntime,
+		);
 
 		let lastResult: SandboxHandleSwRequestResult | null = null;
 
@@ -360,6 +365,7 @@ export class SandboxContainerServiceProxy implements ISandboxContainerService {
 			}
 
 			if (
+				!linuxGuest &&
 				attempt < EMPTY_LOCAL_BUILD_RETRY_ATTEMPTS &&
 				isLikelyPendingLocalBuildResponse(result, params)
 			) {

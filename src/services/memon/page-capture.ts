@@ -212,6 +212,37 @@ export const pictureOfImage = async (
 	}
 };
 
+/**
+ * A page with an opaque origin (a Linux guest's, isolated from the app)
+ * cannot read the frame html2canvas copies it into: that frame gets an
+ * origin of its own. It is drawn from an SVG image of itself instead.
+ */
+const isOpaque = (doc: Document): boolean => doc.defaultView?.origin === "null";
+
+const drawFromSvg = async (
+	node: HTMLElement,
+	size?: { width: number; height: number },
+): Promise<HTMLCanvasElement> => {
+	const { toCanvas } = await import("html-to-image");
+	// A browser paints the page's background (the root's, or else the body's)
+	// under all of it; a copy of the root paints it only where content is.
+	const doc = node.ownerDocument;
+	const backgroundColor = [doc.documentElement, doc.body]
+		.map((element) =>
+			element ? getComputedStyle(element).backgroundColor : "transparent",
+		)
+		.find((color) => !/^(transparent|rgba\(.*,\s*0\))$/.test(color));
+	return toCanvas(node, {
+		pixelRatio: 1,
+		...(backgroundColor ? { backgroundColor } : {}),
+		// What the page drew stays readable: a picture that fails to embed is
+		// left out, not the whole capture.
+		imagePlaceholder:
+			"data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==",
+		...(size ?? {}),
+	});
+};
+
 /** The part of a page this window can reach that its viewport shows. */
 export const captureViewport = async (
 	doc: Document,
@@ -242,6 +273,16 @@ export const captureViewport = async (
 				? "That rectangle is not on the page."
 				: "That rectangle is not in the viewport: give x, y within it, or take the whole page.",
 		);
+	}
+	if (isOpaque(doc)) {
+		const root = doc.documentElement;
+		const size = {
+			width: Math.max(root.scrollWidth, root.clientWidth),
+			height: Math.max(root.scrollHeight, doc.body?.scrollHeight ?? 0),
+		};
+		const drawn = await drawFromSvg(root, size);
+		const picture = await fitPicture(drawn, size, planned?.area, maxSide);
+		return planned?.cut ? { ...picture, cut: true } : picture;
 	}
 	const { default: html2canvas } = await import("html2canvas");
 	const drawn = await html2canvas(doc.documentElement, {
@@ -289,13 +330,14 @@ export const captureElement = async (
 			maxSide,
 		);
 	} else {
-		const { default: html2canvas } = await import("html2canvas");
-		const drawn = await html2canvas(element as HTMLElement, {
-			backgroundColor: null,
-			logging: false,
-			useCORS: true,
-			scale: 1,
-		});
+		const drawn = isOpaque(element.ownerDocument)
+			? await drawFromSvg(element as HTMLElement)
+			: await (await import("html2canvas")).default(element as HTMLElement, {
+					backgroundColor: null,
+					logging: false,
+					useCORS: true,
+					scale: 1,
+				});
 		picture = await fitPicture(
 			drawn,
 			{ width: drawn.width, height: drawn.height },

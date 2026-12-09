@@ -138,15 +138,27 @@ export interface MemonEmbeddedPort extends MemonBrowserPort {
 interface EmbeddedSession {
 	target: SandboxTarget;
 	hostId?: string;
+	/** Until then, a window that shows the tab may still take it. */
+	claimBy: number;
+	/** Called when a window takes the tab. */
+	onClaim: Set<() => void>;
 	frame?: {
 		iframe: HTMLIFrameElement;
 		detach: () => void;
 		ready: Promise<void>;
+		/** Ends the wait for the page (it is up, or the frame is gone). */
+		markReady: () => void;
 	};
 }
 
 const READY_TIMEOUT_MS = 20_000;
 const HOST_TIMEOUT_MS = 15_000;
+/**
+ * How long a new tab waits for a window to show it before the computer
+ * loads it in a frame of its own: the Browser window takes the tab as soon
+ * as it draws it, and one load of the page is enough.
+ */
+const CLAIM_WAIT_MS = 1_500;
 
 /** Resolves the sandbox the same way the rest of the app does. */
 const defaultSandbox = async (): Promise<
@@ -162,7 +174,10 @@ const defaultSandbox = async (): Promise<
 /** Embedded Browser tabs, behind the same port as real tabs. */
 export const createMemonEmbeddedPort = (
 	getSandbox = defaultSandbox,
-	{ readyTimeoutMs = READY_TIMEOUT_MS }: { readyTimeoutMs?: number } = {},
+	{
+		readyTimeoutMs = READY_TIMEOUT_MS,
+		claimWaitMs = CLAIM_WAIT_MS,
+	}: { readyTimeoutMs?: number; claimWaitMs?: number } = {},
 ): MemonEmbeddedPort => {
 	const sessions = new Map<string, EmbeddedSession>();
 	const pending = new Map<
@@ -178,6 +193,7 @@ export const createMemonEmbeddedPort = (
 	const dropFrame = (session: EmbeddedSession) => {
 		session.frame?.detach();
 		session.frame?.iframe.remove();
+		session.frame?.markReady();
 		session.frame = undefined;
 	};
 
@@ -190,6 +206,7 @@ export const createMemonEmbeddedPort = (
 				session.hostId = message.hostId;
 				// The window's frame is the page now; the hidden one goes.
 				dropFrame(session);
+				for (const claimed of session.onClaim) claimed();
 				return;
 			}
 			if (message.kind === "release") {
@@ -214,6 +231,21 @@ export const createMemonEmbeddedPort = (
 		return session;
 	};
 
+	/** Waits, for a new tab, until a window shows it or the wait is over. */
+	const claimed = (session: EmbeddedSession): Promise<void> => {
+		const left = session.claimBy - Date.now();
+		if (session.hostId || session.frame || left <= 0) return Promise.resolve();
+		return new Promise((resolve) => {
+			const done = () => {
+				clearTimeout(timer);
+				session.onClaim.delete(done);
+				resolve();
+			};
+			const timer = setTimeout(done, left);
+			session.onClaim.add(done);
+		});
+	};
+
 	/** Asks the window showing the tab; null when no window answers. */
 	const askHost = async <T>(
 		session: EmbeddedSession,
@@ -221,6 +253,7 @@ export const createMemonEmbeddedPort = (
 		op: EmbeddedOp,
 		args?: unknown,
 	): Promise<{ value: T } | null> => {
+		await claimed(session);
 		const hostId = session.hostId;
 		if (!channel || !hostId) return null;
 		const id = randomId();
@@ -278,7 +311,7 @@ export const createMemonEmbeddedPort = (
 			setTimeout(resolve, readyTimeoutMs);
 		});
 		const detach = attachSandboxFrame(iframe, sandbox, () => markReady());
-		session.frame = { iframe, detach, ready };
+		session.frame = { iframe, detach, ready, markReady: () => markReady() };
 		const { url } = await sandbox.getServerRenderUrl(session.target);
 		iframe.src = url;
 		document.body.appendChild(iframe);
@@ -302,17 +335,39 @@ export const createMemonEmbeddedPort = (
 			() => markReady(),
 		);
 		session.frame.ready = ready;
+		session.frame.markReady = () => markReady();
 		session.frame.iframe.src = (await sandbox.getServerRenderUrl(target)).url;
 		await ready;
 		return session.frame.iframe;
 	};
 
-	const readOutline = async (sessionId: string): Promise<WebPageOutline> => {
+	/**
+	 * Does `op` in the window that shows the tab, or else in the computer's
+	 * own frame. A window that takes the tab over meanwhile closes that
+	 * frame: then the window is asked.
+	 */
+	const run = async <T>(
+		sessionId: string,
+		op: EmbeddedOp,
+		args: unknown,
+		own: (iframe: HTMLIFrameElement) => Promise<T> | T,
+	): Promise<T> => {
 		const session = requireSession(sessionId);
-		const hosted = await askHost<WebPageOutline>(session, sessionId, "outline");
+		const hosted = await askHost<T>(session, sessionId, op, args);
 		if (hosted) return hosted.value;
-		return frameOutline(await ownFrame(session));
+		try {
+			return await own(await ownFrame(session));
+		} catch (error) {
+			const again = session.hostId
+				? await askHost<T>(session, sessionId, op, args)
+				: null;
+			if (again) return again.value;
+			throw error;
+		}
 	};
+
+	const readOutline = (sessionId: string): Promise<WebPageOutline> =>
+		run(sessionId, "outline", undefined, (iframe) => frameOutline(iframe));
 
 	const targetOf = (url: string): SandboxTarget => {
 		const target = sandboxTargetOf(url);
@@ -332,15 +387,16 @@ export const createMemonEmbeddedPort = (
 
 		async open(url) {
 			const target = targetOf(url);
+			// Fails here when no server answers on the port. The page itself
+			// loads where it is shown (see CLAIM_WAIT_MS), not before the tab
+			// is there.
+			await (await getSandbox()).getServerRenderUrl(target);
 			const sessionId = `embedded-${randomId()}`;
-			const session: EmbeddedSession = { target };
-			sessions.set(sessionId, session);
-			try {
-				await ownFrame(session);
-			} catch (error) {
-				sessions.delete(sessionId);
-				throw error;
-			}
+			sessions.set(sessionId, {
+				target,
+				claimBy: Date.now() + claimWaitMs,
+				onClaim: new Set(),
+			});
 			return { sessionId, url: sandboxServerUrl(target), title: "" };
 		},
 
@@ -358,40 +414,23 @@ export const createMemonEmbeddedPort = (
 		settle: (sessionId, { timeoutMs }) =>
 			settleOutline(() => readOutline(sessionId), { timeoutMs }),
 
-		async act(sessionId, request) {
-			const session = requireSession(sessionId);
-			const hosted = await askHost<{
-				result: WebOutlineActionResult;
-				outline?: WebPageOutline;
-			}>(session, sessionId, "act", request);
-			if (hosted) return hosted.value;
-			return frameAct(await ownFrame(session), request);
-		},
-
-		async capture(sessionId, request) {
-			const session = requireSession(sessionId);
-			const hosted = await askHost<MemonPageCapture>(
-				session,
+		act: (sessionId, request) =>
+			run<{ result: WebOutlineActionResult; outline?: WebPageOutline }>(
 				sessionId,
-				"capture",
+				"act",
 				request,
-			);
-			if (hosted) return hosted.value;
-			return frameCapture(await ownFrame(session), request);
-		},
+				(iframe) => frameAct(iframe, request),
+			),
 
-		async history(sessionId, direction) {
-			const session = requireSession(sessionId);
-			const hosted = await askHost<void>(
-				session,
-				sessionId,
-				"history",
-				direction,
-			);
-			if (hosted) return;
-			const frame = await ownFrame(session);
-			await frameHistory(frame, direction);
-		},
+		capture: (sessionId, request) =>
+			run<MemonPageCapture>(sessionId, "capture", request, (iframe) =>
+				frameCapture(iframe, request),
+			),
+
+		history: (sessionId, direction) =>
+			run<void>(sessionId, "history", direction, (iframe) =>
+				frameHistory(iframe, direction),
+			),
 
 		// The page is the window itself; there is no other to bring forward.
 		focus: async () => undefined,

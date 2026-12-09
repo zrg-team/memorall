@@ -999,6 +999,7 @@
 			"agentView": "Nội dung tác nhân đọc",
 			"notAServer": "{{url}} không phải máy chủ trong máy tính này. Thẻ nhúng hiển thị các máy chủ khởi động trong Terminal.",
 			"newEmbeddedTab": "Thẻ nhúng mới (máy chủ cục bộ)",
+			"loadingPage": "Đang tải {{address}}…",
 			"screenshot": "Lưu ảnh chụp màn hình trang vào Tệp",
 			"screenshotView": "Khung nhìn hiện tại",
 			"screenshotFullPage": "Toàn bộ trang",
@@ -1025,6 +1026,8 @@
 			"empty": "Không tìm thấy ứng dụng phù hợp.",
 			"installing": "Đang cài…",
 			"installingNamed": "Đang cài {{app}}",
+			"installingPercent": "đang cài {{percent}}%",
+			"installed": "đã cài",
 			"groups": {
 				"browsers": "Trình duyệt",
 				"linux": "Linux",

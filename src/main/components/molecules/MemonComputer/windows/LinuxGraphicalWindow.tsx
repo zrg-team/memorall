@@ -137,12 +137,10 @@ export function LinuxGraphicalWindow({
 		const display = viewport
 			? { width: viewport.width, height: viewport.height }
 			: undefined;
-		void sandbox
-			.openLinuxApp({ app, cwd, display })
-			.then(({ commandId }) => {
-				if (cancelled) return;
-				void draw(commandId);
-			}, fail);
+		void sandbox.openLinuxApp({ app, cwd, display }).then(({ commandId }) => {
+			if (cancelled) return;
+			void draw(commandId);
+		}, fail);
 		return () => {
 			cancelled = true;
 			clearTimeout(timer);

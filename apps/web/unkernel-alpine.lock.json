@@ -357,6 +357,18 @@
       ["main","mariadb-common-11.8.10-r0.apk",633625,"f730041a1c74056e012c30b1b716daf7bbf9c8345cecfb1d9eb30b7919e86362"],
       ["main","skalibs-libs-2.15.0.0-r0.apk",91460,"7ea58fb512067402b519079fcce8a48381eb2b9c690341c4a017aa15f719c198"],
       ["main","utmps-libs-0.1.3.3-r0.apk",5758,"d6487b6f260728969191314f6706d4cc62527370e757ec3ac6f7fee8ed38cf88"]
+    ],
+    "docker": [
+      ["community","containerd-2.3.8-r0.apk",16774656,"235d2b451b366be6f1cd872b6ba7669f636ab032eb08ca6522f7fd782a54c837"],
+      ["community","docker-cli-29.9.3-r1.apk",9784254,"6d943bbbb45c9fce457caffe1effa9cce001dff4f6ef2241bcb6d6392e5d092e"],
+      ["community","docker-engine-29.9.3-r1.apk",29348806,"c1e681aa91897bf2cabb6d2f5d32a206623100724f2d3c8d89b5451cb33a5478"],
+      ["main","iptables-1.8.13-r0.apk",474039,"9d22aef2e74346e9d537f6dc964786ab14b35580e3ccc0e4001dc3a725e8fe77"],
+      ["main","libmnl-1.0.5-r2.apk",9466,"0ca382c70f78affef3a4a28016aab25ad8c3ccf1bcdad59f3968d4536a7b2478"],
+      ["main","libnftnl-1.3.1-r0.apk",69200,"8b31395671e910c294d7f0e29d3ac3c7efe9d89264db255f39aa9944dd4b6cac"],
+      ["main","libseccomp-2.6.2-r0.apk",52156,"767decea988a5946595473934c5568145a41741008205bf1b4952860dfc7a9c3"],
+      ["main","libxtables-1.8.13-r0.apk",26331,"7535f18d9c7229178bc5e3809e5fea171033e33dfa054d88846512e1f25eefa8"],
+      ["community","runc-1.4.4-r0.apk",3451691,"3b9e0ba89e287660343c1c867691fe8a8af67b2cec87da33d3e9970456417924"],
+      ["community","tini-static-0.19.0-r3.apk",38793,"1cab1e98b70661fb92f53309f2dd7c2526c615eca9a1f57badc86b66f90607bc"]
     ]
   }
 }
