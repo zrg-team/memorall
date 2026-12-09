@@ -2116,7 +2116,7 @@ dependencies = [
 
 [[package]]
 name = "memorall-desktop"
-version = "0.5.60"
+version = "0.5.61"
 dependencies = [
  "notify",
  "serde",
