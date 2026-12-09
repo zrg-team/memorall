@@ -71,7 +71,7 @@ To test the artifact with Playwright, stop the local static server and run
 `yarn playwright test -c playwright.web.config.ts linux-sandbox`.
 The Web build includes upstream notices under `studio/licenses/unkernel/`.
 The runtime version is pinned in the root `package.json`. Review the matching
-[upstream licensing and source information](https://github.com/pithings/unkernel/blob/v0.3.0-261129-61519ce/THIRD-PARTY.md)
+[upstream licensing and source information](https://github.com/pithings/unkernel/blob/v0.3.0-261208-e33fa0c/THIRD-PARTY.md)
 before distributing a build with Linux enabled.
 
 The guest uses Alpine Linux with native Node.js, npm, Python, Git, curl,
@@ -79,6 +79,16 @@ FFmpeg, and ImageMagick. Builds stage the checksummed Alpine disk and APKs
 from `apps/web/unkernel-alpine.lock.json`. npm registry requests reach
 `registry.npmjs.org` over HTTPS through the browser. Workspace snapshots
 preserve files, permissions, and workspace symlinks.
+
+Alpine keeps only the newest revision of each package, so pinned APKs stop
+downloading after upstream updates, and the build fails on a fresh cache.
+Run `yarn check:linux-packages` to list stale pins, and
+`yarn update:linux-packages` to re-pin them. The update resolves the current
+revisions from the repository index and adds any new dependencies to their
+group. It downloads and hashes the changed files and stages them in the build
+cache. If it changes an optional archive larger than 6 MiB, deploy the Linux
+assets to GitHub Pages before shipping the extension, as described in
+[Browser extension](#browser-extension).
 
 Open **Runtime → Computer**, start MemonOS with Terminal enabled, and open
 **App Store** from the dock. The **Programming languages** section includes
@@ -91,6 +101,19 @@ Each installed app gets a desktop shortcut, a dock icon, and its own MemonOS
 window. Shortcuts are stored in the workspace.
 Go's first full build compiles parts of its standard library in the guest and
 can take several minutes.
+
+The **Servers** section has the database apps. The `sqlite3` CLI is part of
+the base system. PostgreSQL 18 and MariaDB 11.8 are installed from the App
+Store and listen on loopback only. PostgreSQL uses port 5432 with the
+superuser and database `postgres`. MariaDB is MySQL-compatible. Its `mariadb`
+client also answers to `mysql`, and it uses port 3306 with user `root`.
+Neither server asks for a password. Opening an app starts its server and
+opens its client, and the server keeps running after the window closes. To
+start an installed server without its window, for example from an agent's
+command, run `sh /mnt/memorall/postgres.sh start` or
+`sh /mnt/memorall/mariadb.sh start`. The first start initializes the
+database, which takes 10 to 20 seconds. Data is kept in
+`~/.local/share/memonos/` in the guest, on the same disk as installed packages.
 
 The Debian apps use the same Linux kernel, loopback network, and workspace as
 the Alpine Terminal. The guest mounts a read-only Debian root with an overlay
