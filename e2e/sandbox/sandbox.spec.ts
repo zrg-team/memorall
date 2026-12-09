@@ -3,7 +3,9 @@ import { runSandboxOperation } from "./sandbox-job";
 
 test.describe.configure({ mode: "serial" });
 
-test("runtime health and structured JavaScript execution", async ({ extensionPage }) => {
+test("runtime health and structured JavaScript execution", async ({
+	extensionPage,
+}) => {
 	const health = await runSandboxOperation<{ ready: boolean }>(
 		extensionPage,
 		"health",
@@ -21,8 +23,12 @@ test("runtime health and structured JavaScript execution", async ({ extensionPag
 	});
 	expect(result.status).toBe("ok");
 	expect(result.result).toContain("42");
-	expect(result.logs.map((entry) => entry.message).join("\n")).toContain("stdout");
-	expect(result.logs.map((entry) => entry.message).join("\n")).toContain("stderr");
+	expect(result.logs.map((entry) => entry.message).join("\n")).toContain(
+		"stdout",
+	);
+	expect(result.logs.map((entry) => entry.message).join("\n")).toContain(
+		"stderr",
+	);
 
 	const failure = await runSandboxOperation<{ status: string; error: string }>(
 		extensionPage,
@@ -33,21 +39,28 @@ test("runtime health and structured JavaScript execution", async ({ extensionPag
 	expect(failure.error).toContain("expected sandbox failure");
 });
 
-test("workspace file execution and runtime mutation", async ({ extensionPage }) => {
+test("workspace file execution and runtime mutation", async ({
+	extensionPage,
+}) => {
 	await runSandboxOperation(extensionPage, "fs.mkdir", {
 		path: "/projects/sandbox-e2e",
 		recursive: true,
 	});
 	await runSandboxOperation(extensionPage, "fs.writeFile", {
 		path: "/projects/sandbox-e2e/main.js",
-		content: "require('fs').writeFileSync('/projects/sandbox-e2e/generated.txt', 'generated'); module.exports = 21 * 2",
+		content:
+			"require('fs').writeFileSync('/projects/sandbox-e2e/generated.txt', 'generated'); module.exports = 21 * 2",
 	});
-	const execution = await runSandboxOperation<{ status: string; result: string }>(
-		extensionPage,
-		"runtime.runFile",
-		{ path: "/projects/sandbox-e2e/main.js" },
-	);
-	expect(execution).toMatchObject({ status: "ok", result: expect.stringContaining("42") });
+	const execution = await runSandboxOperation<{
+		status: string;
+		result: string;
+	}>(extensionPage, "runtime.runFile", {
+		path: "/projects/sandbox-e2e/main.js",
+	});
+	expect(execution).toMatchObject({
+		status: "ok",
+		result: expect.stringContaining("42"),
+	});
 
 	const generated = await runSandboxOperation<{ content: string }>(
 		extensionPage,
@@ -57,7 +70,9 @@ test("workspace file execution and runtime mutation", async ({ extensionPage }) 
 	expect(generated.content).toBe("generated");
 });
 
-test("filesystem exists, list, rename, and delete", async ({ extensionPage }) => {
+test("filesystem exists, list, rename, and delete", async ({
+	extensionPage,
+}) => {
 	const root = "/projects/sandbox-e2e/fs-operations";
 	const originalPath = `${root}/original.txt`;
 	const renamedPath = `${root}/renamed.txt`;
@@ -126,42 +141,59 @@ test("background command cursor reads and stop", async ({ extensionPage }) => {
 	}>(extensionPage, "runtime.listCommands", undefined);
 	expect(listed.commands).toEqual(
 		expect.arrayContaining([
-			expect.objectContaining({ commandId: started.commandId, status: "running" }),
+			expect.objectContaining({
+				commandId: started.commandId,
+				status: "running",
+			}),
 		]),
 	);
+
+	/**
+	 * Reads from `offset` until `text` arrives. The command runs in a
+	 * terminal, which echoes typed input before the program answers it, so
+	 * the answer may come in a later read.
+	 */
+	const readUntil = async (offset: number, text: string) => {
+		let stdout = "";
+		let nextOffset = offset;
+		await expect
+			.poll(
+				async () => {
+					const page = await runSandboxOperation<{
+						stdout: string;
+						nextOffset: number;
+					}>(extensionPage, "runtime.listenCommand", {
+						commandId: started.commandId,
+						offset: nextOffset,
+						waitTimeoutMs: 2_000,
+					});
+					stdout += page.stdout;
+					nextOffset = page.nextOffset;
+					return stdout;
+				},
+				{ timeout: 30_000 },
+			)
+			.toContain(text);
+		return { stdout, nextOffset };
+	};
 
 	await runSandboxOperation(extensionPage, "runtime.sendCommandInput", {
 		commandId: started.commandId,
 		input: "first",
 		appendNewline: true,
 	});
-
-	const firstPage = await runSandboxOperation<{
-		stdout: string;
-		nextOffset: number;
-	}>(extensionPage, "runtime.listenCommand", {
-		commandId: started.commandId,
-		offset: started.nextOffset,
-		waitTimeoutMs: 2_000,
-	});
+	const firstPage = await readUntil(started.nextOffset, "input:first");
 	expect(firstPage.nextOffset).toBeGreaterThan(started.nextOffset);
-	expect(firstPage.stdout).toContain("input:first");
 
 	await runSandboxOperation(extensionPage, "runtime.sendCommandInput", {
 		commandId: started.commandId,
 		input: "second",
 		appendNewline: true,
 	});
-	const secondPage = await runSandboxOperation<{
-		stdout: string;
-		nextOffset: number;
-	}>(extensionPage, "runtime.listenCommand", {
-		commandId: started.commandId,
-		offset: firstPage.nextOffset,
-		waitTimeoutMs: 2_000,
-	});
+	const secondPage = await readUntil(firstPage.nextOffset, "input:second");
 	expect(secondPage.nextOffset).toBeGreaterThan(firstPage.nextOffset);
-	expect(secondPage.stdout).toContain("input:second");
+	// A read from where the last one ended has only what came after it.
+	expect(secondPage.stdout).not.toContain("input:first");
 	await runSandboxOperation(extensionPage, "runtime.stopCommand", {
 		commandId: started.commandId,
 	});
@@ -217,7 +249,10 @@ test("static preview request, render URL, and Runtime Sessions UI", async ({
 		"server.request",
 		{ port: 4173, path: "/", responseType: "html" },
 	);
-	expect(response).toMatchObject({ status: 200, body: expect.stringContaining("Sandbox ready") });
+	expect(response).toMatchObject({
+		status: 200,
+		body: expect.stringContaining("Sandbox ready"),
+	});
 	const rendered = await runSandboxOperation<{ url: string }>(
 		extensionPage,
 		"server.renderUrl",
@@ -225,10 +260,14 @@ test("static preview request, render URL, and Runtime Sessions UI", async ({
 	);
 	const renderUrl = new URL(rendered.url);
 	expect(renderUrl.protocol).toBe("chrome-extension:");
-	expect(renderUrl.searchParams.get("port")).toBe("4173");
+	// The Linux guest's preview: its worker serves the page at a path that
+	// names the server's port, behind a grant for this session.
+	expect(renderUrl.pathname).toMatch(/\/sandbox-linux\/[\da-f-]{36}\/4173\/$/);
 	const previewPage = await extensionContext.newPage();
 	await previewPage.goto(rendered.url);
-	await expect(previewPage.getByText("Sandbox ready", { exact: true })).toBeVisible();
+	await expect(
+		previewPage.getByText("Sandbox ready", { exact: true }),
+	).toBeVisible();
 	await previewPage.close();
 
 	await extensionPage.evaluate(() => {
@@ -238,8 +277,14 @@ test("static preview request, render URL, and Runtime Sessions UI", async ({
 	// Assert the page itself, not the empty state: "Runtime Sessions" only ever
 	// matched "No active runtime sessions", which renders only when no session
 	// exists — the opposite of the port assertion below.
-	await expect(extensionPage.getByRole("heading", { name: "Runtime", exact: true }).first()).toBeVisible();
-	await expect(extensionPage.getByText("4173", { exact: false }).first()).toBeVisible();
+	await expect(
+		extensionPage
+			.getByRole("heading", { name: "Runtime", exact: true })
+			.first(),
+	).toBeVisible();
+	await expect(
+		extensionPage.getByText("4173", { exact: false }).first(),
+	).toBeVisible();
 	const servers = await runSandboxOperation<{
 		servers: Array<{ port: number }>;
 	}>(extensionPage, "server.list", undefined);
@@ -259,18 +304,28 @@ test("static preview request, render URL, and Runtime Sessions UI", async ({
 	);
 });
 
-test("service worker restart yields completion or a recoverable error", async ({ extensionContext, extensionPage }) => {
+test("service worker restart yields completion or a recoverable error", async ({
+	extensionContext,
+	extensionPage,
+}) => {
 	const [worker] = extensionContext.serviceWorkers();
 	expect(worker).toBeDefined();
 	const cdp = await extensionContext.newCDPSession(extensionPage);
 	const versionId = await new Promise<string>((resolve, reject) => {
 		const timeoutId = setTimeout(
-			() => reject(new Error(`Service-worker version was not reported for ${worker?.url()}`)),
+			() =>
+				reject(
+					new Error(
+						`Service-worker version was not reported for ${worker?.url()}`,
+					),
+				),
 			10_000,
 		);
 		cdp.on("ServiceWorker.workerVersionUpdated", ({ versions }) => {
 			const version = versions.find(
-				(candidate) => candidate.scriptURL === worker?.url() && candidate.runningStatus === "running",
+				(candidate) =>
+					candidate.scriptURL === worker?.url() &&
+					candidate.runningStatus === "running",
 			);
 			if (!version) return;
 			clearTimeout(timeoutId);
@@ -280,15 +335,16 @@ test("service worker restart yields completion or a recoverable error", async ({
 	});
 	await cdp.send("ServiceWorker.stopWorker", { versionId });
 	await cdp.detach();
-	const result = await runSandboxOperation<{ status?: string; ready?: boolean }>(
-		extensionPage,
-		"health",
-		undefined,
-	);
+	const result = await runSandboxOperation<{
+		status?: string;
+		ready?: boolean;
+	}>(extensionPage, "health", undefined);
 	expect(result.ready ?? result.status).toBeTruthy();
 });
 
-test("persistent REPL, runtime logs, clear, and reset", async ({ extensionPage }) => {
+test("persistent REPL, runtime logs, clear, and reset", async ({
+	extensionPage,
+}) => {
 	const repl = await runSandboxOperation<{ replId: string }>(
 		extensionPage,
 		"runtime.createRepl",
@@ -298,14 +354,13 @@ test("persistent REPL, runtime logs, clear, and reset", async ({ extensionPage }
 		replId: repl.replId,
 		code: "globalThis.__sandboxE2eCounter = 40",
 	});
-	const evaluation = await runSandboxOperation<{ status: string; result: string }>(
-		extensionPage,
-		"runtime.replEval",
-		{
-			replId: repl.replId,
-			code: "globalThis.__sandboxE2eCounter += 2",
-		},
-	);
+	const evaluation = await runSandboxOperation<{
+		status: string;
+		result: string;
+	}>(extensionPage, "runtime.replEval", {
+		replId: repl.replId,
+		code: "globalThis.__sandboxE2eCounter += 2",
+	});
 	expect(evaluation).toMatchObject({
 		status: "ok",
 		result: expect.stringContaining("42"),

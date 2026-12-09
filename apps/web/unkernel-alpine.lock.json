@@ -39,6 +39,7 @@
     ["community","ffmpeg-libswresample-8.1.4-r0.apk",56060,"37048c91103777eaa700ec8ca1d1fdd475f688a76895bd3286df124ad64f8fe4"],
     ["community","ffmpeg-libswscale-8.1.4-r0.apk",620635,"718fe65e7edb88120752fcd103aac301f730a944b326827bb4341b9f537d027b"],
     ["main","fftw-double-libs-3.3.11-r0.apk",366568,"08f6ddefac396d1987ed68382a8a5e7c274d69005c32dd133b4a5dad90127149"],
+    ["main","font-liberation-2.1.5-r2.apk",2378453,"36259725ce4f08e1f2cb2f510a2043f8b8bbaecd6e96ab954cc05b711bb68def"],
     ["main","fontconfig-2.17.1-r1.apk",183219,"e4fc46de2fa0dc64ef948aab0798500f784eef15d75c9a2e8952a0e3017dacfc"],
     ["main","freetype-2.14.3-r0.apk",355876,"8f36a4b4b6c75574f2f51d62c3df27d23ec7054ae1cae97d54adad72e725e027"],
     ["main","fribidi-1.0.16-r3.apk",32400,"b4f41c04682487ccc0d5e304a20f1062ddb47907ffa0a414208512e2c946e4d7"],
@@ -361,6 +362,7 @@
     "docker": [
       ["community","containerd-2.3.8-r0.apk",16774656,"235d2b451b366be6f1cd872b6ba7669f636ab032eb08ca6522f7fd782a54c837"],
       ["community","docker-cli-29.9.3-r1.apk",9784254,"6d943bbbb45c9fce457caffe1effa9cce001dff4f6ef2241bcb6d6392e5d092e"],
+      ["community","docker-cli-compose-5.7.2-r0.apk",10497571,"2a88b9de9ede7064e4f8b74200ebaaf4acd596617ca8dc8a6f905b6b2861b6cb"],
       ["community","docker-engine-29.9.3-r1.apk",29348806,"c1e681aa91897bf2cabb6d2f5d32a206623100724f2d3c8d89b5451cb33a5478"],
       ["main","iptables-1.8.13-r0.apk",474039,"9d22aef2e74346e9d537f6dc964786ab14b35580e3ccc0e4001dc3a725e8fe77"],
       ["main","libmnl-1.0.5-r2.apk",9466,"0ca382c70f78affef3a4a28016aab25ad8c3ccf1bcdad59f3968d4536a7b2478"],

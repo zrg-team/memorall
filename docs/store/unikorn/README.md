@@ -1,7 +1,7 @@
 # Bộ ảnh + mô tả nộp Unikorn (unikorn.vn/products/new)
 
-`description.md` chứa toàn bộ phần chữ: tagline, mô tả dài (~7.000 ký tự, yêu cầu tối thiểu 500),
-mô tả ngắn dự phòng và danh sách liên kết.
+`description.md` chứa toàn bộ phần chữ: tagline, câu mở đầu, mô tả ngắn, mô tả dài (yêu cầu tối thiểu 500 ký tự),
+công nghệ, thẻ và danh sách liên kết.
 
 ## Ảnh
 

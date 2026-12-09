@@ -1,7 +1,44 @@
-import { readdirSync } from "node:fs";
-import { expect, type Page, test } from "@playwright/test";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test as base, chromium, expect, type Page } from "@playwright/test";
 import type { memonClient } from "../../src/services/memon/memon-client";
 import type { SandboxContainerServiceMain } from "../../src/services/sandbox-container/sandbox-container-service-main";
+
+/**
+ * Each test runs in a profile on disk, as people use the app. A default test
+ * context keeps its storage in memory, with a quota set by the machine's
+ * memory: on CI the larger Linux apps (Go) overran it, and the guest's disk,
+ * which lives in that storage, turned read-only.
+ */
+const test = base.extend({
+	// Playwright traces it as it does its own contexts (trace: retain-on-failure).
+	context: async ({ baseURL, headless }, use) => {
+		const profile = mkdtempSync(join(tmpdir(), "memorall-linux-e2e-"));
+		const context = await chromium.launchPersistentContext(profile, {
+			baseURL,
+			headless,
+		});
+		try {
+			await use(context);
+		} finally {
+			await context.close();
+			// The browser lets go of some files a moment after it closes (on
+			// Windows); a profile left behind in the temp folder fails nothing.
+			try {
+				rmSync(profile, {
+					recursive: true,
+					force: true,
+					maxRetries: 10,
+					retryDelay: 300,
+				});
+			} catch {}
+		}
+	},
+	page: async ({ context }, use) => {
+		await use(context.pages()[0] ?? (await context.newPage()));
+	},
+});
 
 function asset(prefix: string) {
 	const file = readdirSync("publish/web/studio/assets").find(
@@ -754,10 +791,12 @@ test("runs Docker containers in the Linux guest", async ({ page }) => {
 			interactive: true,
 		})) as { stdout?: string; stderr?: string; nextOffset?: number };
 		offset = result.nextOffset ?? offset;
-		output += `${result.stdout ?? ""}${result.stderr ?? ""}`.replaceAll(
-			"\r",
-			"",
-		);
+		// The screen's text: no carriage returns, no colours (Compose colours
+		// each service's prefix).
+		output += `${result.stdout ?? ""}${result.stderr ?? ""}`
+			.replaceAll("\r", "")
+			// biome-ignore lint/suspicious/noControlCharactersInRegex: ANSI escapes
+			.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "");
 		return output;
 	};
 	// The daemon starts as the window opens, and says which images it serves.
@@ -765,22 +804,78 @@ test("runs Docker containers in the Linux guest", async ({ page }) => {
 	await expect
 		.poll(read, { timeout: 30_000 })
 		.toMatch(/Images it can pull: .*alpine:latest/);
-	// A container runs (an image made here: no download), on the computer's
-	// network, which reaches the registry route.
-	await call("sandbox", "sendCommandInput", {
-		commandId,
-		input: [
-			"mkdir -p /tmp/img/bin /tmp/img/lib",
-			"cp /bin/busybox /tmp/img/bin/ && cp /lib/ld-musl-*.so.1 /tmp/img/lib/",
+	const run = async (input: string, done: RegExp, timeout = 240_000) => {
+		output = "";
+		await call("sandbox", "sendCommandInput", {
+			commandId,
+			input,
+			appendNewline: true,
+		});
+		await expect.poll(read, { timeout }).toMatch(done);
+		expect(output).not.toMatch(/OCI runtime|Error response from daemon/);
+	};
+	// An image made here (no download): busybox, and a script that answers
+	// each connection over HTTP (Alpine's busybox has nc, not httpd).
+	await call("sandbox", "writeFile", {
+		path: "/projects/docker-e2e/serve",
+		content: [
+			"# serve TEXT PORT: answers every request with TEXT.",
+			"while true; do",
+			'\tprintf \'HTTP/1.0 200 OK\\r\\nContent-Length: %s\\r\\n\\r\\n%s\' "${#1}" "$1" | /bin/busybox nc -l -p "$2"',
+			"done",
+			"",
+		].join("\n"),
+	});
+	await call("sandbox", "writeFile", {
+		path: "/projects/docker-e2e/compose.yaml",
+		content: [
+			"services:",
+			"  web:",
+			"    image: local/mini",
+			"    pull_policy: never",
+			'    command: ["/bin/busybox", "sh", "/bin/serve", "from-web", "80"]',
+			"  client:",
+			"    image: local/mini",
+			"    pull_policy: never",
+			"    depends_on: [web]",
+			'    command: ["/bin/busybox", "sh", "-c", "/bin/busybox sleep 2; /bin/busybox wget -qO- -T 10 http://web/"]',
+			"",
+		].join("\n"),
+	});
+	// It runs on Docker's bridge, whose NAT reaches the registry route.
+	await run(
+		[
+			"mkdir -p /tmp/img/bin /tmp/img/lib /tmp/img/tmp",
+			"cp /bin/busybox /workspace/projects/docker-e2e/serve /tmp/img/bin/",
+			"cp /lib/ld-musl-*.so.1 /tmp/img/lib/",
 			"tar -C /tmp/img -c . | docker import - local/mini >/dev/null",
 			"docker run --rm local/mini /bin/busybox sh -c 'echo in-container-$((6 * 7)); /bin/busybox wget -qO- http://registry.memorall/v2/'",
 		].join(" && "),
-		appendNewline: true,
-	});
+		/in-container-42\n\{\}/,
+	);
+	// A published port is the computer's: docker ps shows it, the computer
+	// reaches it, and the Browser lists it among the computer's servers.
+	await run(
+		"docker run -d --name memon-web -p 8098:8080 local/mini /bin/busybox sh /bin/serve published-page 8080 >/dev/null && sleep 2 && docker ps --format '{{.Names}} {{.Ports}}' && wget -qO- -T 10 http://127.0.0.1:8098/",
+		/memon-web 0\.0\.0\.0:8098->8080\/tcp[\s\S]*published-page/,
+	);
 	await expect
-		.poll(read, { timeout: 240_000 })
-		.toMatch(/in-container-42\n\{\}/);
-	expect(output).not.toMatch(/OCI runtime|Error response from daemon/);
+		.poll(
+			async () =>
+				(await call("sandbox", "listeningPorts", undefined)) as number[],
+			{ timeout: 30_000 },
+		)
+		.toContain(8098);
+	// Docker Compose: two services that find each other by name.
+	await run(
+		[
+			"cd /workspace/projects/docker-e2e",
+			"docker compose version",
+			"docker compose up --abort-on-container-exit --exit-code-from client 2>&1",
+			"docker compose down >/dev/null 2>&1; cd /",
+		].join(" && "),
+		/Docker Compose version[\s\S]*client-1 +\| from-web/,
+	);
 });
 
 test("uses real Linux for the existing sandbox and MemonOS terminal", async ({

@@ -2276,6 +2276,36 @@ describe("MemonMachine", () => {
 		);
 	});
 
+	it("runs a shell script in the Terminal when opened, and edits it as text", async () => {
+		const { machine, files, ports } = createMachine();
+		await machine.prepareDesktop();
+		files.set("/agents/guest/tools/build.sh", "echo building\n");
+		files.set("/agents/guest/tools/my setup.bash", "echo setup\n");
+
+		// Opened from Files, a script runs in its own folder, by its shell.
+		await machine.openFile("~/tools/build.sh", { byUser: true });
+		expect(ports.terminal.run).toHaveBeenLastCalledWith(
+			"sh ./build.sh",
+			expect.objectContaining({ cwd: "/agents/guest/tools" }),
+		);
+		expect(machine.snapshot().terminal.cwd).toBe("/agents/guest/tools");
+		await machine.openFile("~/tools/my setup.bash", { byUser: true });
+		expect(ports.terminal.run).toHaveBeenLastCalledWith(
+			"bash './my setup.bash'",
+			expect.objectContaining({ cwd: "/agents/guest/tools" }),
+		);
+		expect(machine.findWindow("editor")).toBeUndefined();
+
+		// Edit opens it as text, without running it.
+		const runs = vi.mocked(ports.terminal.run).mock.calls.length;
+		await machine.openFile("~/tools/build.sh", { asText: true });
+		expect(machine.snapshot().editor).toMatchObject({
+			path: "/agents/guest/tools/build.sh",
+			content: "echo building\n",
+		});
+		expect(vi.mocked(ports.terminal.run).mock.calls.length).toBe(runs);
+	});
+
 	it("runs a studio tool in the Studio window and keeps the result as text", async () => {
 		const { machine, files } = createMachine();
 		await machine.openStudio(null);

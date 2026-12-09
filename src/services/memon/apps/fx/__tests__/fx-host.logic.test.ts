@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IAgentSandboxService } from "@memorall/agent-harness-sandbox";
 import type { IFlowFileSystem } from "@memorall/agent-harness-flows/interfaces/services/filesystem";
+import { memonEnvironmentNote } from "../../environment-note";
 import { fxInstructions, installFxSkills } from "../fx-skills";
 import {
 	createFxConfigStore,
@@ -291,7 +292,8 @@ describe("fx skills", () => {
 		]);
 
 		expect(text).toContain("# MemonOS");
-		expect(text).toContain("- shell runs in a browser sandbox (almostnode)");
+		// The computer's own note (Linux guest or browser sandbox), for fx's shell.
+		expect(text).toContain(memonEnvironmentNote("shell"));
 		expect(text).toContain("# Skills");
 		expect(text).toContain(
 			`- seo-audit: Audit a site. (${HOME}/.fx/skills/seo-audit/SKILL.md)`,

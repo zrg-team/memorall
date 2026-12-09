@@ -52,6 +52,16 @@ const umbrellaManifest = JSON.parse(await readFile(path.join(harnessRoot, "packa
 const sidecarManifest = JSON.parse(
   await readFile(path.join(root, "apps", "desktop", "sidecar", "package.json"), "utf8"),
 );
+/** Whether a script runs `fragment`, itself or through `yarn <script>` it runs. */
+const scriptRuns = (manifest, name, fragment, seen = new Set()) => {
+  const script = manifest.scripts?.[name];
+  if (typeof script !== "string" || seen.has(name)) return false;
+  if (script.includes(fragment)) return true;
+  seen.add(name);
+  return [...script.matchAll(/(?:^|[\s;&|(])yarn\s+(?:run\s+)?([\w:.-]+)/g)].some(
+    ([, called]) => scriptRuns(manifest, called, fragment, seen),
+  );
+};
 const requireScript = (manifest, owner, name, fragments = []) => {
   const script = manifest.scripts?.[name];
   if (typeof script !== "string" || script.length === 0) {
@@ -59,7 +69,7 @@ const requireScript = (manifest, owner, name, fragments = []) => {
     return;
   }
   for (const fragment of fragments) {
-    if (!script.includes(fragment)) errors.push(`${owner}: ${name} must include ${fragment}`);
+    if (!scriptRuns(manifest, name, fragment)) errors.push(`${owner}: ${name} must include ${fragment}`);
   }
 };
 const requireNativeTypeScript = (manifest, owner, name, fragments = []) => {

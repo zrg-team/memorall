@@ -24,35 +24,36 @@ const attachRuntimeLogs = async (page: Page, testInfo: TestInfo) => {
 	}
 };
 
-test(
-	"@network installs and imports a pinned npm dependency",
-	async ({ extensionPage }, testInfo) => {
-		try {
-			const install = await runSandboxOperation<{
-				success: boolean;
-				installed: Record<string, string>;
-			}>(extensionPage, "npm.install", {
-				packageSpec: "lodash@4.17.21",
-				save: true,
-			});
-			expect(install.success).toBe(true);
-			const execution = await runSandboxOperation<{
-				status: string;
-				result: string;
-			}>(extensionPage, "runtime.executeCode", {
-				code: "module.exports = require('lodash').get({ value: 8 }, 'value')",
-			});
-			expect(execution).toMatchObject({
-				status: "ok",
-				result: expect.stringContaining("8"),
-			});
-		} finally {
-			await attachRuntimeLogs(extensionPage, testInfo);
-		}
-	},
-);
+test("@network installs and imports a pinned npm dependency", async ({
+	extensionPage,
+}, testInfo) => {
+	try {
+		const install = await runSandboxOperation<{
+			success: boolean;
+			installed: Record<string, string>;
+		}>(extensionPage, "npm.install", {
+			packageSpec: "lodash@4.17.21",
+			save: true,
+		});
+		expect(install.success).toBe(true);
+		const execution = await runSandboxOperation<{
+			status: string;
+			result: string;
+		}>(extensionPage, "runtime.executeCode", {
+			code: "module.exports = require('lodash').get({ value: 8 }, 'value')",
+		});
+		expect(execution).toMatchObject({
+			status: "ok",
+			result: expect.stringContaining("8"),
+		});
+	} finally {
+		await attachRuntimeLogs(extensionPage, testInfo);
+	}
+});
 
-test("@network installs package.json and lists resolved versions", async ({ extensionPage }) => {
+test("@network installs package.json and lists resolved versions", async ({
+	extensionPage,
+}) => {
 	await runSandboxOperation(extensionPage, "fs.writeFile", {
 		path: "/package.json",
 		content: JSON.stringify({
@@ -60,16 +61,16 @@ test("@network installs package.json and lists resolved versions", async ({ exte
 		}),
 	});
 	await runSandboxOperation(extensionPage, "npm.installFromPackageJson", {});
-	const listed = await runSandboxOperation<{ packages: Record<string, string> }>(
-		extensionPage,
-		"npm.list",
-		undefined,
-	);
+	const listed = await runSandboxOperation<{
+		packages: Record<string, string>;
+	}>(extensionPage, "npm.list", undefined);
 	expect(listed.packages.nanoid).toContain("5.1.5");
 	expect(listed.packages.lodash).toContain("4.17.21");
 });
 
-test("@network fetches HTTPS from inside the sandbox", async ({ extensionPage }) => {
+test("@network fetches HTTPS from inside the sandbox", async ({
+	extensionPage,
+}) => {
 	const response = await runSandboxOperation<{ status: number; body: string }>(
 		extensionPage,
 		"network.fetch",
@@ -80,7 +81,11 @@ test("@network fetches HTTPS from inside the sandbox", async ({ extensionPage })
 		},
 	);
 	expect(response.status).toBe(200);
-	expect(response.body).toContain('"version": "4.17.21"');
+	// The document as the registry sent it; its layout is the registry's.
+	expect(JSON.parse(response.body)).toMatchObject({
+		name: "lodash",
+		version: "4.17.21",
+	});
 });
 
 test("@network renders a package-backed preview", async ({
@@ -114,6 +119,8 @@ test("@network renders a package-backed preview", async ({
 	);
 	const previewPage = await extensionContext.newPage();
 	await previewPage.goto(rendered.url);
-	await expect(previewPage.getByText("Package preview", { exact: true })).toBeVisible();
+	await expect(
+		previewPage.getByText("Package preview", { exact: true }),
+	).toBeVisible();
 	await previewPage.close();
 });

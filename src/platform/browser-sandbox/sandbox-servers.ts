@@ -6,6 +6,7 @@ import type {
 	SandboxStartServerResult,
 } from "@/services/sandbox-container/types";
 import { FRAMEWORK_TEMPLATES } from "../../../public/sandbox/core/sandbox-templates.js";
+import { parseListeningPorts } from "./sandbox-listening-ports";
 import { guestWorkspacePath, type SandboxProcesses } from "./sandbox-processes";
 import { installSandboxPackages } from "./sandbox-registry";
 
@@ -53,6 +54,39 @@ export class SandboxServers {
 
 	authorized(port: number, token: string): boolean {
 		return this.grants.get(port) === token;
+	}
+
+	/**
+	 * Every web server listening in the guest, whoever started it: one from
+	 * a terminal, in a container (they share the guest's network), or from
+	 * an app. A port that does not answer HTTP (a database) is left out.
+	 */
+	async listening(signal: AbortSignal): Promise<{ ports: number[] }> {
+		const read = await this.vm.exec(
+			"cat",
+			["/proc/net/tcp", "/proc/net/tcp6"],
+			{
+				signal,
+				maxBuffer: 1024 * 1024,
+			},
+		);
+		const answers = await Promise.all(
+			parseListeningPorts(read.stdout).map(async (port) => {
+				try {
+					const response = await this.vm.fetch(`http://127.0.0.1:${port}/`, {
+						method: "HEAD",
+						signal: AbortSignal.any([signal, AbortSignal.timeout(2_000)]),
+					});
+					await response.body?.cancel();
+					return port;
+				} catch {
+					return null;
+				}
+			}),
+		);
+		return {
+			ports: answers.filter((port): port is number => port !== null),
+		};
 	}
 
 	private async checkServer(port: number, signal: AbortSignal) {

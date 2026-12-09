@@ -95,12 +95,21 @@ export function LinuxTerminalWindow({
 		});
 		terminal.focus();
 		void (async () => {
+			// The computer started the app, maybe in another page (the
+			// extension's offscreen document). Reading it is a passive call,
+			// which this page's sandbox answers only once it is initialized.
+			await sandbox.initialize().catch(() => undefined);
 			let offset = 0;
 			while (!disposed) {
 				const output = await sandbox
 					.listenCommand({ commandId, offset, waitTimeoutMs: 1_200 })
 					.catch(() => null);
-				if (disposed || !output) return;
+				if (disposed) return;
+				if (!output) {
+					// A failed read is tried again: the window stays on its app.
+					await new Promise((resolve) => setTimeout(resolve, 1_000));
+					continue;
+				}
 				if (output.chunks)
 					for (const chunk of output.chunks)
 						terminal.write(chunk.stdout + chunk.stderr);

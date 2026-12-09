@@ -1,8 +1,8 @@
 #!/bin/sh
 # Docker for the computer. The daemon runs as root with its data on the data
-# disk; the window is a shell for the guest's user, who may use it. The guest
-# has no bridge or NAT, so containers share its network (--network host,
-# added by the docker command below when none is given).
+# disk; the window is a shell for the guest's user, who may use it. Containers
+# get Docker's usual bridge network, with NAT to what the computer reaches, and
+# `-p 8080:80` publishes a port on the computer. Docker Compose is installed.
 # `docker.sh start` only starts the daemon.
 set -eu
 
@@ -26,35 +26,24 @@ if ! ready; then
 	runtime=/run/docker-runc
 	printf '#!/bin/sh\nexec runc --rootless=true "$@"\n' >"$runtime"
 	chmod 755 "$runtime"
-	# The guest has no bridge or NAT: a container without a network of its
-	# own shares the computer's, so its ports are the computer's ports.
+	# Only a few images can be pulled here: a failed pull names them.
 	cat >/usr/local/bin/docker <<'WRAPPER'
 #!/bin/sh
-case "${1:-}" in
-pull)
+if [ "${1:-}" = pull ]; then
 	/usr/bin/docker "$@" && exit 0
 	status=$?
 	echo "Images this computer can pull: $(wget -qO- http://registry.memorall/images 2>/dev/null | tr '\n' ' ')" >&2
 	exit "$status"
-	;;
-run | create)
-	for arg in "$@"; do
-		case "$arg" in
-		--network | --network=* | --net | --net=*) exec /usr/bin/docker "$@" ;;
-		esac
-	done
-	command=$1
-	shift
-	exec /usr/bin/docker "$command" --network host "$@"
-	;;
-esac
+fi
 exec /usr/bin/docker "$@"
 WRAPPER
 	chmod 755 /usr/local/bin/docker
-	# Its own session keeps the daemon running after this window closes.
+	# Its own session keeps the daemon running after this window closes. The
+	# kernel's nf_tables give the bridge its NAT and published ports; it has
+	# no IPv6 NAT.
 	setsid dockerd --data-root "$state" --exec-root /run/docker \
 		--pidfile /run/docker.pid --host "unix://$socket" --group docker \
-		--iptables=false --ip6tables=false --bridge=none --log-level warn \
+		--ip6tables=false --log-level warn \
 		--add-runtime "memorall=$runtime" --default-runtime memorall \
 		--registry-mirror http://registry.memorall \
 		--insecure-registry registry.memorall \
@@ -73,5 +62,5 @@ if [ "${1:-}" = start ]; then exit 0; fi
 exec su -s /bin/sh user -c '
 docker version --format "Docker {{.Server.Version}}" 2>&1
 echo "Images it can pull: $(wget -qO- http://registry.memorall/images 2>/dev/null | tr "\n" " ")"
-echo "Containers share this computer'"'"'s network: a server in one is at localhost."
+echo "Publish a port to reach a container: docker run -p 8080:80 nginx:alpine, then localhost:8080. Docker Compose works too."
 exec /bin/sh -i'

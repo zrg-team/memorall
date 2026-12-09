@@ -261,7 +261,6 @@ test("opens the default Linux Terminal and Store in the extension", async () => 
 			"Firefox",
 			"Chromium",
 			"Ladybird",
-			"Docker",
 			"Claude Code",
 		])
 			await expect(

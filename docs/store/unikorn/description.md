@@ -1,80 +1,84 @@
-# 🧠 Memorall — hồ sơ nộp Unikorn
+# Memorall: hồ sơ nộp Unikorn
 
-## 🏷️ Tên sản phẩm
+Viết lại theo blader/humanizer, dựa trên bản 0.5.53 trên Chrome Web Store. Khi 0.5.54 lên store thì thêm "và trò chuyện giọng nói rảnh tay" vào phần Studio. Khi deploy lại bản web thì bỏ cụm "nhưng chưa có MemonOS".
+
+Giới hạn của form: slogan 70 ký tự, mô tả 4.000 ký tự, tối đa 6 ảnh, tối đa 5 tag. Trình soạn thảo không có blockquote và không nhúng được ảnh. Unikorn chuyển mọi ảnh tải lên thành WebP tĩnh nên GIF không chạy trong gallery.
+
+## Tên sản phẩm
 Memorall
 
-## 💬 Một câu định vị (tagline)
-Memorall biến trình duyệt thành không gian làm việc cho AI agent: có bộ nhớ lâu dài, có công cụ thật, và bạn tự chọn mô hình — mặc định chạy ngay trên máy bạn.
+## Tagline
+Cho AI agent một chiếc máy tính ngay trong trình duyệt
 
-## 📝 Mô tả sản phẩm (dán vào ô mô tả)
+## Mô tả ngắn
+Agent có desktop riêng trong trình duyệt, tự duyệt web, viết file, chạy lệnh. Bạn ngồi xem và giành lại chuột lúc nào cũng được.
 
-🧠 **Bộ nhớ lâu dài** · 🛠️ **Công cụ thật** · 🎛️ **Tự chọn mô hình** · 🔒 **Local-first**
+## Mô tả sản phẩm
 
-### ✨ Sản phẩm là gì
+Memorall là extension Chrome và Edge, mở một màn hình desktop riêng cho AI agent ngay trong trình duyệt. Bạn giao việc rồi ngồi xem agent tự mở web, viết file, chạy lệnh trong Terminal và tick từng đầu việc trong checklist. Thấy nó đi sai hướng thì bấm Tiếp quản, chuột về tay bạn, agent đứng đợi đến khi bạn trả máy.
 
-Memorall là một *browser-native agent workspace* — extension cho Chrome/Edge (kèm bản web và bản desktop dùng chung một mã nguồn) biến trình duyệt thành nơi làm việc đầy đủ của AI agent:
+👉 **[Cài từ Chrome Web Store](https://chromewebstore.google.com/detail/memorall/kcienfpnencfkniagcjlpaehofblfhab)** rồi giao thử một việc bạn đang lười làm.
 
-- 🧠 **Bộ nhớ lâu dài** dưới dạng knowledge graph theo chủ đề
-- 📚 **Thư viện tài liệu** đọc được PDF, ảnh, Excel ngay trong app
-- 🛠️ **Công cụ thao tác thật**: trình duyệt, tệp, sandbox chạy code
-- 🎛️ **Quyền tự chọn mô hình**: chạy trên máy hoặc gọi API khi cần
+Miễn phí, mã nguồn mở MIT, không cần tài khoản, có giao diện tiếng Việt. Muốn xem nó chạy thì [đây là một đoạn GIF](https://raw.githubusercontent.com/zrg-team/memorall/main/docs/assets/demo-memonos.gif). Trong GIF mình cho model chạy theo kịch bản để dễ quay, còn cửa sổ, trang web, file và lệnh đều thật.
 
-Toàn bộ dữ liệu mặc định nằm trong máy người dùng, không bắt buộc đăng nhập, không đẩy lên cloud.
+### 💡 Vài việc có thể giao thử
 
-### 🎯 Vấn đề giải quyết
+📰 Yêu cầu trong GIF là lấy 5 tin đầu trang Hacker News, ghi vào ~/news/digest.md. Agent lập checklist bốn mục, đọc trang trong Browser, viết file trong Editor, rồi `cat` lại trong Terminal để kiểm tra.
 
-Phần lớn thời gian làm việc tri thức diễn ra trong tab trình duyệt, nhưng công cụ AI hiện nay lại tách rời khỏi đó:
+📄 Đưa nó một link arXiv kiểu /pdf/2610.32253, không có đuôi file, nó vẫn nhận ra đó là PDF, tải về và đọc phần chữ bên trong.
 
-- 🗂️ Bạn đọc tài liệu, mở hàng chục tab, lưu PDF, ghi chú…
-- 📋 …rồi vẫn phải copy–paste thủ công từng đoạn vào chatbot
-- 🔁 …và mỗi cuộc trò chuyện lại bắt đầu từ con số không, vì trợ lý không nhớ gì về dự án của bạn
-- ⚠️ Kèm theo rủi ro riêng tư: tài liệu nội bộ, hợp đồng, dữ liệu khách hàng bị gửi lên máy chủ bên thứ ba
+📊 Nhờ thêm một cột tỉ lệ tăng trưởng vào file .xlsx thì agent sửa đúng file bạn đang mở trong Spreadsheet. Với .docx, .pptx, PDF và Whiteboard cũng vậy.
 
-**Memorall giải quyết cả hai.** Những gì bạn đọc và chủ động lưu — trang web, đoạn bôi đen, ảnh chụp màn hình, PDF, bảng Excel, ghi chú — được chuyển thành bộ nhớ có cấu trúc: knowledge graph theo chủ đề, kết hợp tìm kiếm từ khóa và tìm kiếm ngữ nghĩa bằng vector. Agent hiểu ngữ cảnh dự án, thuật ngữ và các tuyến nghiên cứu dài hạn của bạn thay vì chỉ trả lời trên một đoạn prompt rời rạc. Và vì mọi thứ chạy cục bộ, dữ liệu vẫn ở lại trên máy bạn.
+💻 Bảo nó dựng một app Vite nhỏ, nó chạy `npm` trong Terminal, server lên thì app hiện trong một tab Browser. Việc code dài hơi có pi code và fx chạy trong cửa sổ riêng.
 
-### 🚀 Tính năng chính
+### 🎯 Nó giải quyết chuyện gì
 
-1. 💬 **Trợ lý ngay trong trang.** Mở panel chat trên bất kỳ website nào; đính kèm đoạn bôi đen, nội dung đang hiển thị, toàn bộ text/HTML hoặc ảnh chụp trang làm ngữ cảnh; lưu vào một topic chỉ với vài cú nhấp.
-2. 🕸️ **Bộ nhớ và knowledge graph.** Chuyển văn bản, Markdown, PDF, Excel thành node và quan hệ theo topic; duyệt bằng đồ thị trực quan, tìm kiếm ngữ nghĩa, chỉnh sửa và dọn dẹp dữ liệu ngay trên giao diện.
-3. 🦾 **Agent có công cụ thật, không chỉ trả lời chữ.** Đọc/ghi thư viện tài liệu và workspace file, điều khiển trình duyệt (mở trang, đọc DOM, chờ selector, thao tác), chạy code Node.js trong sandbox ngay trong trình duyệt — cài package, chạy server, dựng thử ứng dụng.
-4. 🧩 **Tự tạo agent riêng.** Mỗi agent là một graph do bạn định nghĩa: system prompt, skills, tools, kết nối MCP (HTTP/SSE), lịch chạy định kỳ; bật/tắt từng năng lực (truy xuất tri thức, web browser, sandbox, file system, delegation) cho từng agent.
-5. 🎛️ **Tự do chọn mô hình.** Chạy model ngay trong trình duyệt bằng WebLLM, Wllama hoặc Transformers.js (tăng tốc WebGPU khi thiết bị hỗ trợ), hoặc kết nối OpenAI, OpenRouter, Ollama, LM Studio khi cần model mạnh hơn. Embedding chọn được 384d / 768d / 1536d.
+Việc của bạn nằm trong các tab, chatbot nằm ở một tab khác, nên cứ copy qua copy lại rồi tự làm nốt. Muốn agent làm thay thì thường phải dựng server hoặc mua thêm một chiếc máy, và nó làm sai chỗ nào bạn chỉ biết khi đã xong.
 
-🔐 *Quyền extension cần và lý do:* `activeTab` + content script (đọc nội dung trang khi bạn yêu cầu) · `storage` (lưu cấu hình và dữ liệu cục bộ) · `tabs`/`webNavigation` (mở trang và theo dõi điều hướng cho agent) · `contextMenus` (lưu nhanh nội dung bôi đen) · `notifications` (báo khi job nền chạy xong) · `offscreen` (chạy model và tác vụ nặng dưới nền để giao diện không giật).
+### 🧰 Bên trong có gì
 
-### 👥 Ai nên dùng
+🖥️ Phần desktop (MemonOS) có Browser, Files, Editor, Tasks, Scheduler và một Terminal có sẵn node, npm, Python, git, ffmpeg. Có thể bắt nó hỏi trước khi gửi form, cài package hay xóa file (máy này không có thùng rác, xóa là mất).
 
-Memorall dành cho người làm việc nặng trong trình duyệt và cần bộ nhớ tích luỹ:
+💬 Trên website bạn đang đọc, chuột phải là mở được khung chat, kèm đoạn bôi đen, cả trang hoặc ảnh chụp. Bật Co-agent thì agent đọc trang cùng bạn, cuộn tới đúng chỗ rồi chỉ cho bạn xem, nút nào an toàn nó tự bấm.
 
-- 🔬 **Nhà nghiên cứu, nghiên cứu sinh, analyst** phải đọc rồi tổng hợp hàng chục paper/báo cáo cho cùng một đề tài
-- 👩‍💻 **Lập trình viên và kỹ sư AI** muốn một agent có sandbox và quyền truy cập file để thử nghiệm nhanh, hoặc muốn tự lắp agent riêng thay vì dùng chatbot đóng
-- ✍️ **Người viết nội dung, biên tập, SEO** cần thu thập tư liệu theo chủ đề rồi truy vết lại nguồn
-- ⚖️ **Luật sư, kế toán, nhân sự** và các nhóm xử lý tài liệu nhạy cảm không được phép đẩy dữ liệu lên cloud
-- 🛡️ **Người ưu tiên quyền riêng tư** muốn một trợ lý AI chạy hoàn toàn offline
+🎨 Studio có tạo ảnh, tách nền, OCR cho PDF scan, tạo nhạc và đọc văn bản. Đang xem webinar tiếng Anh thì chuột phải để chép lời cả tab, có bản dịch tiếng Việt chạy song song, xong lấy bản tóm tắt hoặc xuất file. Agent còn dựng được video và xuất MP4.
 
-Memorall không phù hợp với người chỉ cần hỏi đáp nhanh một câu — giá trị của nó nằm ở bộ nhớ tích luỹ theo thời gian.
+🧠 Trang web, PDF, Excel, ghi chú bạn đã lưu sẽ thành knowledge graph theo chủ đề, có dẫn nguồn. Mỗi agent còn có file Memory.md, đầu mỗi cuộc chat nó đọc lại.
 
-### 🏁 Cách bắt đầu
+🤖 Muốn agent của riêng mình thì tả một câu trong wizard là có bản nháp. Có sẵn 256 skill, MCP, agent con, và câu trả lời có thể là biểu đồ, bảng, nút bấm được. Model tùy bạn, chạy trên máy bằng WebLLM, Wllama, Transformers.js, hoặc nối OpenAI, OpenRouter, Ollama, LM Studio.
 
-- 🧩 **Chrome / Edge (nền tảng chính):** cài từ Chrome Web Store — https://chromewebstore.google.com/detail/memorall/kcienfpnencfkniagcjlpaehofblfhab — ghim icon lên thanh công cụ, mở Memorall, chọn mô hình (tải một model chạy cục bộ, hoặc dán API key của OpenAI/OpenRouter), rồi bắt đầu lưu trang và trò chuyện. Không cần tạo tài khoản.
-- 🌐 **Web:** dùng thử trực tiếp, không cần cài đặt, tại https://zrg-team.github.io/memorall/studio/
-- 🖥️ **Desktop:** bản Windows (Tauri 2, có MSI/NSIS) đã dựng và kiểm thử; macOS và Linux build được từ mã nguồn trên đúng hệ điều hành.
-- 📖 **Mã nguồn mở (MIT):** https://github.com/zrg-team/memorall — có thể tự build và tự kiểm chứng.
+🔐 Extension xin quyền đọc trang khi cần, mở và gom tab, chép lời tab.
 
-### ⚡ Điểm khác biệt
+### 👥 Hợp với ai
 
-- ☁️ **So với chatbot đám mây (ChatGPT, Claude, Gemini):** Memorall chạy được hoàn toàn cục bộ và offline bằng model trong trình duyệt, không bắt buộc tài khoản; dữ liệu và bộ nhớ nằm trong máy người dùng thay vì trên máy chủ nhà cung cấp.
-- 🧾 **So với extension kiểu “chat với trang đang mở”:** Memorall không dừng ở tóm tắt một trang. Nó tích luỹ bộ nhớ dài hạn dưới dạng knowledge graph theo chủ đề, có thư viện tài liệu và chuyển PDF/Excel thành tri thức, đồng thời agent có “tay chân” thật — tự động hoá trình duyệt, đọc/ghi file và chạy code trong sandbox.
-- 📓 **So với công cụ ghi chú tích hợp AI (Notion AI, Obsidian Copilot):** Memorall là một runtime agent mở. Hành vi agent xây trên Flow Engine dạng graph — bạn tự lắp node, tool, middleware và điều kiện, thêm graph mới mà không phải sửa code cũ, thay vì bị khoá trong một vòng lặp prompt cố định.
-- 🔓 **Một mã nguồn, ba nền tảng, mở hoàn toàn:** extension, web tĩnh và desktop chạy chung một codebase, phát hành theo giấy phép MIT — người dùng và doanh nghiệp tự kiểm chứng cách dữ liệu được xử lý thay vì phải tin lời quảng cáo.
+Nhà nghiên cứu và analyst đọc hàng chục paper cho một đề tài, vài tuần sau vẫn cần hỏi lại thì hợp nhất. Developer có sẵn Terminal, git, coding agent và MCP mà không phải dựng server, còn người làm văn phòng có Excel, Word, slide và bản chép lời các cuộc họp online. Luật sư, kế toán, nhân sự cầm tài liệu nhạy cảm thì chọn model chạy trên máy.
 
-## ✂️ Mô tả ngắn (dự phòng, ≤ 132 ký tự)
-Không gian làm việc cho AI agent ngay trong trình duyệt: bộ nhớ local-first, công cụ thật, tự chọn mô hình.
+Model chạy trên máy cũng cần RAM và GPU kha khá 😅
 
-## 🔗 Liên kết
-- 🏠 Trang chủ: https://zrg-team.github.io/memorall/
-- 🌐 Dùng thử trên web: https://zrg-team.github.io/memorall/studio/
-- 🧩 Chrome Web Store: https://chromewebstore.google.com/detail/memorall/kcienfpnencfkniagcjlpaehofblfhab
-- 💻 GitHub: https://github.com/zrg-team/memorall
-- 🔐 Chính sách riêng tư: https://zrg-team.github.io/memorall/privacy_policy.html
-- 🎬 Video giới thiệu: `video/memorall-promo.mp4` (60 giây, 1080p)
+### ⚡ Khác gì extension AI khác
+
+Phần lớn extension AI là một khung chat cạnh trang web, còn các agent có máy tính riêng thường chạy trên cloud. Máy của Memorall nằm trong trình duyệt bạn đang mở. Dữ liệu lưu trên máy bạn, chỉ đi ra ngoài khi bạn dùng model qua API hoặc nối dịch vụ khác. Code mở nên ai muốn kiểm tra đều đọc được.
+
+### 🚀 Bắt đầu thế nào
+
+1. Cài từ [Chrome Web Store](https://chromewebstore.google.com/detail/memorall/kcienfpnencfkniagcjlpaehofblfhab), Edge dùng cùng link.
+2. Chọn model ở màn hình đầu tiên. OpenRouter miễn phí có hướng dẫn từng bước, hoặc tải một model chạy trên máy, hoặc dán API key sẵn có (mã hóa bằng passkey của bạn).
+3. Vào Tác nhân, bật MemonOS Bot, giao luôn việc Hacker News ở trên, rồi mở tab Máy tính để xem nó làm.
+
+[Bản web](https://zrg-team.github.io/memorall/studio/) không cần cài nhưng chưa có MemonOS, còn bản desktop cho Windows, macOS, Linux phải tự build từ [mã nguồn](https://github.com/zrg-team/memorall).
+
+Thử xong thấy dở chỗ nào thì ghi vào Feedback nhé.
+
+## Công nghệ và thẻ
+- Công nghệ: React, LangChain, LangGraph, WebAssembly, TypeScript, Tauri
+- Thẻ: agent ai, free, local llm, byok, open source
+- Màu chủ đạo: cyan
+
+## Liên kết
+- Trang chủ: https://zrg-team.github.io/memorall/
+- Dùng thử trên web: https://zrg-team.github.io/memorall/studio/
+- Chrome Web Store: https://chromewebstore.google.com/detail/memorall/kcienfpnencfkniagcjlpaehofblfhab
+- GitHub: https://github.com/zrg-team/memorall
+- Chính sách riêng tư: https://zrg-team.github.io/memorall/privacy_policy.html
+- Video giới thiệu (YouTube): https://www.youtube.com/watch?v=lpUn5CoNvag
+- Demo MemonOS (GIF): https://raw.githubusercontent.com/zrg-team/memorall/main/docs/assets/demo-memonos.gif

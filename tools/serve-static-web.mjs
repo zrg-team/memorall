@@ -37,7 +37,10 @@ const server = createServer((request, response) => {
 	}
 
 	const url = new URL(request.url ?? "/", `http://${request.headers.host}`);
-	if (url.pathname !== projectPrefix && !url.pathname.startsWith(`${projectPrefix}/`)) {
+	if (
+		url.pathname !== projectPrefix &&
+		!url.pathname.startsWith(`${projectPrefix}/`)
+	) {
 		response.writeHead(404).end("Not found");
 		return;
 	}
@@ -75,7 +78,9 @@ const server = createServer((request, response) => {
 });
 
 server.listen(port, "127.0.0.1", () => {
-	console.log(`Memorall static web server ready at http://127.0.0.1:${port}/memorall/studio/`);
+	console.log(
+		`Memorall static web server ready at http://127.0.0.1:${port}/memorall/studio/`,
+	);
 });
 
 for (const signal of ["SIGINT", "SIGTERM"]) {

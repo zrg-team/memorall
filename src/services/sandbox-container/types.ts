@@ -473,6 +473,7 @@ export type SandboxOperation =
 	| "server.start"
 	| "server.stop"
 	| "server.list"
+	| "server.listening"
 	| "server.request"
 	| "server.renderUrl"
 	| "server.handleSwRequest"
@@ -527,6 +528,8 @@ export type SandboxOperationPayloadMap = {
 	"server.start": SandboxStartServerRequest;
 	"server.stop": SandboxStopServerRequest;
 	"server.list": undefined;
+	/** Every web server listening in the Linux guest, whoever started it. */
+	"server.listening": undefined;
 	"server.request": SandboxServerRequest;
 	"server.renderUrl": SandboxServerRenderUrlRequest;
 	"server.handleSwRequest": SandboxHandleSwRequestPayload;
@@ -584,6 +587,7 @@ export type SandboxOperationResultMap = {
 	"server.start": SandboxStartServerResult;
 	"server.stop": { port: number };
 	"server.list": SandboxListServersResult;
+	"server.listening": { ports: number[] };
 	"server.request": SandboxServerRequestResult;
 	"server.renderUrl": SandboxServerRenderUrlResult;
 	"server.handleSwRequest": SandboxHandleSwRequestResult;

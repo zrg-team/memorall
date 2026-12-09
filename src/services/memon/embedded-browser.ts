@@ -164,6 +164,8 @@ const CLAIM_WAIT_MS = 1_500;
 const defaultSandbox = async (): Promise<
 	SandboxFrameHost & {
 		listServers(): Promise<{ servers: { port: number }[] }>;
+		/** Every web server in a Linux guest, also ones it did not start. */
+		listeningPorts?(): Promise<number[]>;
 		stopServer?(request: { port: number }): Promise<unknown>;
 	}
 > => {
@@ -447,8 +449,14 @@ export const createMemonEmbeddedPort = (
 		async servers() {
 			try {
 				const sandbox = await getSandbox();
-				const { servers } = await sandbox.listServers();
-				return servers.map((server) => server.port).sort((a, b) => a - b);
+				const [{ servers }, listening] = await Promise.all([
+					sandbox.listServers(),
+					// A server started in a terminal or a container is listed too.
+					sandbox.listeningPorts?.().catch(() => []) ?? [],
+				]);
+				return [
+					...new Set([...servers.map((server) => server.port), ...listening]),
+				].sort((a, b) => a - b);
 			} catch {
 				return [];
 			}
