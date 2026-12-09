@@ -183,10 +183,16 @@ self.addEventListener(
 			([distro, disk]) =>
 				createKernel({
 					kernel: new URL(kernelUrl, self.location.href),
+					// The bundler hashes the kernel's file name, so the browser's
+					// caching rules apply instead of a revalidation on every boot.
+					kernelFetch: { cache: "default" },
 					distro,
 					disks: [disk.spec],
 					memoryMiB: 2048,
 					memoryFallbackMiB: [1536, 1024, 768],
+					// Compressed swap in guest memory lets compilers and package
+					// installs outgrow memoryMiB instead of meeting the OOM killer.
+					zram: true,
 					cpus: 1,
 					worker: false,
 					display: { width: 800, height: 600 },

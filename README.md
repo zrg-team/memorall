@@ -100,7 +100,8 @@ reads the whole screen and `memon_window` arranges the windows.
 Turn it on in **Agents → MemonOS Bot**, or choose MemonOS Bot in the agent
 wizard. The built-in Browser app previews guest-local sites. The extension and
 desktop app can also open real browser tabs. The Web app and browser extension
-include the Linux App Store with programming languages and desktop tools.
+include the Linux App Store with programming languages, desktop tools and
+database servers (PostgreSQL, MariaDB for MySQL, SQLite, Valkey).
 See the [MemonOS Linux guide](./e2e/web/README.md#unkernel-sandbox).
 
 How it works and how to add your own app:

@@ -36,6 +36,8 @@ const APP_PACKAGES: Partial<Record<LinuxLaunchApp, readonly AlpineApp[]>> = {
 	rust: ["cpp", "rust"],
 	typescript: ["typescript"],
 	java: ["java"],
+	postgres: ["postgres"],
+	mariadb: ["mariadb"],
 	valkey: ["valkey"],
 };
 const TERMINAL_COMMANDS: Partial<Record<LinuxTerminalApp, string>> = {
@@ -53,13 +55,15 @@ const TERMINAL_COMMANDS: Partial<Record<LinuxTerminalApp, string>> = {
 	rust: "rustc --version && cargo --version && exec sh -i",
 	typescript: "tsc --version && exec sh -i",
 	java: "java -version && javac -version && exec sh -i",
+	sqlite: "exec sqlite3",
+	postgres: "exec sh /mnt/memorall/postgres.sh",
+	mariadb: "exec sh /mnt/memorall/mariadb.sh",
 	valkey: "exec sh /mnt/memorall/valkey.sh",
 };
 const DEBIAN_COMMANDS = {
 	mc: "mc",
 	nvim: "nvim",
 	tmux: "tmux new-session -A -s memonos",
-	sqlite: "sqlite3",
 	galculator: "dbus-run-session -- galculator",
 	l3afpad: "dbus-run-session -- l3afpad",
 	xpaint: "xpaint",

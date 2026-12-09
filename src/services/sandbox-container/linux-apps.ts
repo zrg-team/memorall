@@ -40,6 +40,8 @@ export const LINUX_APPS = {
 	nvim: { title: "Neovim", mode: "terminal", group: "tools" },
 	tmux: { title: "tmux", mode: "terminal", group: "tools" },
 	sqlite: { title: "SQLite", mode: "terminal", group: "servers" },
+	postgres: { title: "PostgreSQL", mode: "terminal", group: "servers" },
+	mariadb: { title: "MariaDB (MySQL)", mode: "terminal", group: "servers" },
 	valkey: { title: "Valkey", mode: "terminal", group: "servers" },
 	galculator: { title: "Galculator", mode: "x11", group: "desktop" },
 	l3afpad: { title: "l3afpad", mode: "x11", group: "desktop" },
