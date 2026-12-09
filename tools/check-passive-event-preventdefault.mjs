@@ -95,6 +95,31 @@ const CALLS_PREVENT_DEFAULT = /\.preventDefault\s*\(/;
  * @param {{path: string, contents: string}[]} files
  * @returns {{file: string, line: number, reason: string}[]}
  */
+/** The name a handler is assigned to (`const onWheel = (event) => ...`). */
+const handlerName = (source, arrowIndex) =>
+	/(?:^|[\s,;{(])([A-Za-z_$][\w$]*)\s*=\s*$/.exec(
+		source.slice(Math.max(0, arrowIndex - 200), arrowIndex),
+	)?.[1];
+
+/**
+ * Whether a named DOM handler is added by hand with `{ passive: false }`, as
+ * a handler that must cancel a wheel or touch event should be.
+ */
+const registeredCancelable = (source, name) => {
+	if (!name) return false;
+	const escaped = name.replaceAll("$", "\\$");
+	for (const match of source.matchAll(/addEventListener\s*\(/g)) {
+		const call = readBalanced(source, match.index + match[0].length - 1, "(", ")");
+		if (
+			call &&
+			new RegExp(`^\\(\\s*["'\`][\\w-]+["'\`]\\s*,\\s*${escaped}\\s*,`).test(call) &&
+			/passive\s*:\s*(?:false|!1)/.test(call)
+		)
+			return true;
+	}
+	return false;
+};
+
 export function findPassivePreventDefault(files) {
 	const findings = [];
 
@@ -107,7 +132,11 @@ export function findPassivePreventDefault(files) {
 			/\(\s*[A-Za-z_$][\w$]*\s*:\s*(?:React\.)?(?:Wheel|Touch)Event\b[^)]*\)\s*(?::[^=]*?)?=>/g;
 		for (const match of source.matchAll(typedHandler)) {
 			const body = readArrowBody(source, match.index + match[0].length);
-			if (body && CALLS_PREVENT_DEFAULT.test(body)) {
+			if (
+				body &&
+				CALLS_PREVENT_DEFAULT.test(body) &&
+				!registeredCancelable(source, handlerName(source, match.index))
+			) {
 				findings.push({
 					file: file.path,
 					line: lineOf(source, match.index),

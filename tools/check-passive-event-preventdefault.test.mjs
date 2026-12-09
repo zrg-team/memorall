@@ -66,6 +66,26 @@ test("allows a listener that explicitly asked for a cancelable one", () => {
 	);
 });
 
+test("allows a named DOM handler added by hand as cancelable", () => {
+	const handler = `
+		const wheel = (event: WheelEvent) => {
+			event.preventDefault();
+		};`;
+	assert.deepEqual(
+		find(`${handler}
+		screen.addEventListener("wheel", wheel, { passive: false });`),
+		[],
+	);
+	// The same handler added passively, or given to React, still cancels nothing.
+	assert.equal(
+		find(`${handler}
+		screen.addEventListener("wheel", wheel);`).length,
+		1,
+	);
+	assert.equal(find(`${handler}
+		<canvas onWheel={wheel} />`).length, 1);
+});
+
 test("leaves handlers for events that are not delivered passively alone", () => {
 	assert.deepEqual(
 		find(`
