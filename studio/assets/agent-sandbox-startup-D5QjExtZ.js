@@ -1,1 +1,0 @@
-import{t as e}from"./web-CoSezLlA.js";import{t}from"./desktop-sandbox-controller-BXVO77dM.js";var n=(n,r={})=>{!e.sandboxRuntime||!n?.steps.some(e=>e.name===`nodejs-sandbox-feature`&&e.enabled===!0)||t(e.sandboxRuntime).start(r)};export{n as t};
