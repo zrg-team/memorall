@@ -198,6 +198,34 @@ export const MEMON_TERMINAL_HISTORY_FILE_NAME = ".terminal_history" as const;
  */
 export const MEMON_TERMINAL_EXTENSION = ".terminal" as const;
 /**
+ * Shell scripts, by the shell their extension names. Opening one runs it in
+ * a new Terminal tab, in its own folder, as a launcher runs.
+ */
+const MEMON_SCRIPT_SHELLS: Record<string, string> = {
+	".sh": "sh",
+	".command": "sh",
+	".bash": "bash",
+	".zsh": "zsh",
+};
+/** The shell that runs a script file, or undefined for another file. */
+export const memonScriptShell = (path: string): string | undefined => {
+	const dot = path.lastIndexOf(".");
+	return dot > path.lastIndexOf("/") + 1
+		? MEMON_SCRIPT_SHELLS[path.slice(dot).toLowerCase()]
+		: undefined;
+};
+/**
+ * Files that open as an app or a program (a launcher, a script, a task
+ * list, a studio app) and can also be edited as text.
+ */
+export const memonOpensAsApp = (path: string): boolean =>
+	Boolean(memonScriptShell(path)) ||
+	[
+		MEMON_TERMINAL_EXTENSION,
+		MEMON_TASKS_EXTENSION,
+		MEMON_STUDIO_EXTENSION,
+	].some((extension) => path.toLowerCase().endsWith(extension));
+/**
  * A `.studio` file is a studio tool set up for one job, e.g. "Analyze User
  * Feedback.studio" holding a Decision's questions; it opens in Studio.
  */

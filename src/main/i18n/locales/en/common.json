@@ -994,6 +994,7 @@
 			"home": "Home (~): this agent's own folder",
 			"root": "Computer (/)",
 			"open": "Open",
+			"edit": "Edit",
 			"paste": "Paste",
 			"pasteInto": "Paste into {{name}}",
 			"deleteOne": "Delete “{{name}}”?",

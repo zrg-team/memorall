@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { memonOpensAsApp } from "@/services/memon/constants";
 import { listFileRefs } from "@/services/memon/screen-serializer";
 import type { MemonFilesState } from "@/services/memon/types";
 import {
@@ -490,6 +491,14 @@ const FilesWindowView: React.FC<{
 										folder: isDir ? path : undefined,
 										canPaste: Boolean(clipboard),
 										open: () => open(ref),
+										edit:
+											!isDir && memonOpensAsApp(path)
+												? () =>
+														void send("files.edit", {
+															key: machineKey,
+															path,
+														})
+												: undefined,
 										toClipboard,
 										paste,
 										remove: confirmDelete,

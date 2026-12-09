@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import {
 	ClipboardPaste,
 	Copy,
+	FilePen,
 	FolderOpen,
 	Link,
 	type LucideIcon,
@@ -57,8 +58,9 @@ export const modifierShortcut = (key: string): string =>
 const nameOf = (path: string): string => path.split("/").pop() || path;
 
 /**
- * Open, Unzip (a .zip), Cut, Copy, Copy path, Paste into (a folder, when
- * something is cut or copied) and Delete for files and folders. `paths` are
+ * Open, Edit (a file that opens as an app or a program, as text), Unzip (a
+ * .zip), Cut, Copy, Copy path, Paste into (a folder, when something is cut
+ * or copied) and Delete for files and folders. `paths` are
  * what the edits act on: the whole selection when the item is part of it.
  */
 export const fileMenuActions = ({
@@ -67,6 +69,7 @@ export const fileMenuActions = ({
 	folder,
 	canPaste,
 	open,
+	edit,
 	toClipboard,
 	paste,
 	remove,
@@ -78,6 +81,8 @@ export const fileMenuActions = ({
 	folder?: string;
 	canPaste: boolean;
 	open: () => void;
+	/** Set when Open runs the file (a script, a launcher): opens it as text. */
+	edit?: () => void;
 	toClipboard: (mode: "copy" | "cut", paths: string[]) => void;
 	paste: (folder: string) => void;
 	remove: (paths: string[]) => void;
@@ -89,6 +94,9 @@ export const fileMenuActions = ({
 		icon: folder ? FolderOpen : SquareArrowOutUpRight,
 		run: open,
 	},
+	...(edit
+		? [{ label: t("memonComputer.files.edit"), icon: FilePen, run: edit }]
+		: []),
 	...(unzip
 		? [{ label: t("memonComputer.files.unzip"), icon: PackageOpen, run: unzip }]
 		: []),

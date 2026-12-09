@@ -461,6 +461,8 @@ self.addEventListener(
 					(params as SandboxStopServerRequest).port,
 				),
 			"server.list": async () => (await initialized).servers.list(),
+			"server.listening": async (_params, { signal }) =>
+				(await initialized).servers.listening(signal),
 			"server.renderUrl": async (params, { signal }) =>
 				(await initialized).servers.renderUrl(
 					params as SandboxServerRenderUrlRequest,

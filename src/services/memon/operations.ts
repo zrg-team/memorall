@@ -374,6 +374,12 @@ export const runMemonOperation = async (
 				else await machine.openFile(path, { byUser: true });
 			});
 		}
+		case "files.edit": {
+			const { key, path } = job.payload;
+			return userInput(key, `opened ${trim(path)} as text`, (machine) =>
+				machine.openFile(path, { asText: true, byUser: true }),
+			);
+		}
 		case "files.uploaded": {
 			const { key, paths } = job.payload;
 			const names = paths.map((path) => path.split("/").pop() ?? path);

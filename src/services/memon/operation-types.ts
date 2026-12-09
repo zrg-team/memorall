@@ -99,6 +99,8 @@ export interface MemonOperationPayloadMap {
 	/** Which tool's runs Studio shows; null shows them all. */
 	"studio.select": Keyed<{ tool: MemonStudioToolId | null }>;
 	"files.open": Keyed<{ path: string }>;
+	/** Opens a file as text in the Editor, also one that opens as an app. */
+	"files.edit": Keyed<{ path: string }>;
 	/** The user put files into Files (picked or dropped). */
 	"files.uploaded": Keyed<{ paths: string[] }>;
 	"files.ref": Keyed<{ ref: string }>;

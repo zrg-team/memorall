@@ -984,6 +984,7 @@
 			"home": "Thư mục nhà (~): thư mục riêng của tác nhân này",
 			"root": "Máy tính (/)",
 			"open": "Mở",
+			"edit": "Chỉnh sửa",
 			"paste": "Dán",
 			"pasteInto": "Dán vào {{name}}",
 			"deleteOne": "Xóa “{{name}}”?",

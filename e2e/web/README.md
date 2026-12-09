@@ -170,6 +170,10 @@ reload or a `location.href = "/login"` then leaves the preview. The
 embedding window reads where the page landed on the app's host and shows
 that path in the preview again.
 
+The Browser's "Servers running in this computer" lists every port in the
+guest that answers HTTP, read from `/proc/net/tcp`: servers started in a
+terminal, by an app or in a container with a published port.
+
 The agent reads and uses a guest page as it does any other page: it reads the
 outline, clicks and types by ref, and takes pictures. The embedding window
 cannot reach the page's opaque document, so it asks the page. The first time,
@@ -200,9 +204,13 @@ agent's own commands can use `docker` too.
 - Containers run through runc's rootless mode, as the runtime `memorall`.
   runc fences a container's devices with an eBPF program, and the guest kernel
   has no `bpf()`.
-- The guest has no bridge or NAT. `docker run` and `docker create` add
-  `--network host` unless a network is given, so a server in a container is at
-  `localhost`.
+- Containers use Docker's usual bridge network. The guest kernel's nf_tables
+  give it NAT, so containers reach what the computer reaches (the registry and
+  npm routes). `-p 8080:80` publishes a port on the computer, `docker ps` shows
+  it, and the Browser lists it among the computer's servers. There is no IPv6
+  NAT (`--ip6tables=false`).
+- Docker Compose (`docker compose`) is installed with Docker, and services
+  find each other by name.
 - A page cannot reach any registry, because none sends CORS headers. A few
   official `linux/arm64` images are pinned in `apps/web/docker-images.lock.json`
   and published as static files on the Pages site of

@@ -112,6 +112,7 @@ const PASSIVE_NATIVE_OPERATIONS = new Set<SandboxOperation>([
 	"linuxApps.close",
 	"linuxApps.resizeTerminal",
 	"server.list",
+	"server.listening",
 	"server.stop",
 ]);
 
@@ -1530,6 +1531,16 @@ export class SandboxContainerServiceMain implements ISandboxContainerService {
 	async listServers(): Promise<SandboxListServersResult> {
 		if (!this.isStarted()) return { servers: [] };
 		return this.request("server.list", undefined);
+	}
+
+	/**
+	 * Ports of every web server in the Linux guest: also ones started in a
+	 * terminal or in a container, which server.list does not know. None when
+	 * there is no guest, or it is not running.
+	 */
+	async listeningPorts(): Promise<number[]> {
+		if (!platform.browserSandboxRuntime || !this.isStarted()) return [];
+		return (await this.request("server.listening", undefined)).ports;
 	}
 
 	async requestServer(

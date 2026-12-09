@@ -50,7 +50,7 @@ const schema = z
 			.string()
 			.optional()
 			.describe(
-				'Files: the folder to show (default "/"), or a file to open in its app: a .terminal launcher runs in a new Terminal tab, a .studio app opens Studio set up, a .tasks file opens in Tasks. Editor: the file to open as text (a launcher or studio app too, to read or change it without running it); a missing file starts empty and is created on save. Visualize: the .openui file to open. Video: a HyperFrames project folder (or its index.html) or a video file to play.',
+				'Files: the folder to show (default "/"), or a file to open in its app: a .terminal launcher or a shell script (.sh, .bash) runs in a new Terminal tab, a .studio app opens Studio set up, a .tasks file opens in Tasks. Editor: the file to open as text (a launcher or studio app too, to read or change it without running it); a missing file starts empty and is created on save. Visualize: the .openui file to open. Video: a HyperFrames project folder (or its index.html) or a video file to play.',
 			),
 		exportMp4: z
 			.boolean()

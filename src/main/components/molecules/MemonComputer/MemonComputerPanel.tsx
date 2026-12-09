@@ -43,6 +43,7 @@ import {
 	MEMON_TASKS_FILE_NAME,
 	type MemonWindowApp,
 	memonDisplayPath,
+	memonOpensAsApp,
 } from "@/services/memon/constants";
 import { serializeScreen } from "@/services/memon/screen-serializer";
 import type {
@@ -388,6 +389,11 @@ export const MemonComputerPanel = React.memo<{
 				folder: entry.type === "dir" ? entry.path : undefined,
 				canPaste: hasClipboard,
 				open: () => openDesktopEntry(entry.path),
+				edit:
+					entry.type === "file" && memonOpensAsApp(entry.path) && snapshotKey
+						? () =>
+								void send("files.edit", { key: snapshotKey, path: entry.path })
+						: undefined,
 				toClipboard: (mode, paths) => {
 					if (snapshotKey)
 						void send("files.clipboard", { key: snapshotKey, mode, paths });

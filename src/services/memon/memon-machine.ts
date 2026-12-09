@@ -61,6 +61,7 @@ import {
 	type MemonWindowApp,
 	memonDisplayPath,
 	memonHomePaths,
+	memonScriptShell,
 } from "./constants";
 import {
 	changeDesktopEntries,
@@ -157,6 +158,7 @@ import type {
 	MemonVideoExportSettings,
 	MemonWindowState,
 } from "./types";
+import { shellQuote } from "./terminal/terminal-commands";
 import { findVerificationWall } from "./verification-wall";
 
 // ─── Ports: the existing services, behind narrow interfaces ──────────────────
@@ -2163,6 +2165,25 @@ export class MemonMachine {
 	}
 
 	/**
+	 * Runs a shell script (`.sh`, `.bash`…) in a new Terminal tab, in the
+	 * script's own folder, with the shell its extension names.
+	 */
+	private async runScriptFile(
+		target: string,
+		shell: string,
+		options: { byUser?: boolean } = {},
+	): Promise<void> {
+		this.requireApp("terminal");
+		const slash = target.lastIndexOf("/");
+		const folder = slash > 0 ? target.slice(0, slash) : "/";
+		this.focusWindow(this.openWindow("terminal").id);
+		await this.terminal.launch(
+			`${shell} ${shellQuote(`./${target.slice(slash + 1)}`)}`,
+			{ cwd: folder, byUser: options.byUser },
+		);
+	}
+
+	/**
 	 * Keeps a command as a `.terminal` launcher (in the home unless `name` is
 	 * a path), so a click on the desktop runs it again in a new tab. `cwd` is
 	 * where it runs (default: the Terminal tab's directory), kept with `~` so
@@ -2341,6 +2362,15 @@ export class MemonMachine {
 			this.terminal.availability.available &&
 			(await this.launchTerminalFile(target, { byUser: options.byUser }))
 		) {
+			return;
+		}
+		const shell = asApp ? memonScriptShell(target) : undefined;
+		if (
+			shell &&
+			this.config.apps.terminal &&
+			this.terminal.availability.available
+		) {
+			await this.runScriptFile(target, shell, { byUser: options.byUser });
 			return;
 		}
 		this.requireApp("files");
