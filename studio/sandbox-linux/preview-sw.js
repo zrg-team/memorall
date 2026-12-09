@@ -1,4 +1,4 @@
-import { inlineClassicScripts } from "./preview-document.js";
+import { inlineClassicScripts, rewritePreviewHtml } from "./preview-document.js";
 
 /* Routes an opaque-origin browser preview to one guest's HTTP server. */
 const SCOPE = new URL(self.registration.scope);
@@ -52,15 +52,19 @@ async function preview(request, url, matched) {
 		"cache-control": "no-store",
 		"x-content-type-options": "nosniff",
 		"referrer-policy": "no-referrer",
+		// The page's origin stays opaque: it cannot read the app's storage.
+		// What it loads after its HTML arrives as blob: URLs from the preview
+		// client, which asks the embedding window (preview-client.js).
 		"content-security-policy": [
 			"sandbox allow-scripts allow-forms",
 			"default-src 'none'",
-			`script-src 'unsafe-inline' data: ${directory}`,
-			`style-src 'unsafe-inline' ${directory}`,
+			`script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' data: blob: ${SCOPE.href}preview-client.js ${SCOPE.href}es-module-shims.js ${directory}`,
+			`style-src 'unsafe-inline' blob: ${directory}`,
 			`img-src data: blob: ${directory}`,
-			`font-src data: ${directory}`,
-			`media-src blob: ${directory}`,
-			`connect-src ${directory}`,
+			`font-src data: blob: ${directory}`,
+			`media-src data: blob: ${directory}`,
+			`connect-src data: blob: ${directory}`,
+			"worker-src blob:",
 			`form-action ${directory}`,
 			"base-uri 'none'",
 		].join("; "),
@@ -137,10 +141,13 @@ async function preview(request, url, matched) {
 					body: null,
 				}),
 		);
-		bytes = html.replace(
-			/(\b(?:href|src|action)\s*=\s*['"])\/(?!\/)/gi,
-			(_match, attribute) => attribute + directory,
-		);
+		bytes = rewritePreviewHtml(html, {
+			port: Number(port),
+			path: path + url.search,
+			directory,
+			scope: SCOPE.href,
+			cookies: response.cookies,
+		});
 	}
 	return new Response(bytes, { status: response.status, headers });
 }

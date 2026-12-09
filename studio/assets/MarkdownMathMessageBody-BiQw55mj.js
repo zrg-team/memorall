@@ -1,1 +1,0 @@
-import{t as e}from"./jsx-runtime-CKeovgl0.js";import{a as t}from"./ThinkingSections-CebaHsQ5.js";import{n,t as r}from"./katex.min-BJUPAtz2.js";import{v as i}from"./index-BN4z2Jt2.js";var a=e(),o=[...t,r],s=[n],c=e=>(0,a.jsx)(i,{...e,remarkPluginsOverride:o,rehypePluginsOverride:s});export{c as default};

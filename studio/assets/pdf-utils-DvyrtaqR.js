@@ -1,0 +1,11 @@
+import{r as e}from"./rolldown-runtime-C0FnF6B9.js";import{n as t}from"./pdf-extraction-MVLissgl.js";var n=e({createPDFFileInput:()=>r,formatPDFAsMarkdown:()=>c,formatPDFAsText:()=>s,getPDFStats:()=>u,handlePDFDrop:()=>a,readPDFWithProgress:()=>o,searchPDFContent:()=>l,selectAndReadPDF:()=>i});function r(){return new Promise(e=>{let t=document.createElement(`input`);t.type=`file`,t.accept=`.pdf,application/pdf`,t.onchange=t=>{let n=t.target.files?.[0];e(n||null)},t.oncancel=()=>{e(null)},t.click()})}async function i(){try{let e=await r();if(!e)return null;if(!e.type.includes(`pdf`))throw Error(`Selected file is not a PDF`);return await t(e)}catch(e){throw e}}async function a(e){e.preventDefault();let n=e.dataTransfer?.files[0];if(!n)return null;if(!n.type.includes(`pdf`))throw Error(`Dropped file is not a PDF`);return await t(n)}async function o(e,n){try{let r=await e.arrayBuffer();n?.(.5);let i=await t(r);return n?.(1),i}catch(e){throw e}}function s(e){let t=``;e.title&&(t+=`Title: ${e.title}\n`),e.author&&(t+=`Author: ${e.author}\n`),e.subject&&(t+=`Subject: ${e.subject}\n`),t+=`Pages: ${e.numPages}\n`,t+=`
+`+`=`.repeat(80)+`
+
+`;for(let n of e.pages)t+=`--- Page ${n.pageNumber} ---\n\n`,t+=n.text+`
+
+`;return t}function c(e){let t=``;t+=`---
+`,e.title&&(t+=`title: "${e.title}"\n`),e.author&&(t+=`author: "${e.author}"\n`),e.subject&&(t+=`subject: "${e.subject}"\n`),t+=`pages: ${e.numPages}\n`,t+=`---
+
+`,e.title&&(t+=`# ${e.title}\n\n`),e.author&&(t+=`**Author:** ${e.author}\n\n`);for(let n of e.pages)t+=`## Page ${n.pageNumber}\n\n`,t+=n.text+`
+
+`;return t}function l(e,t,n=!1){let r=[],i=n?t:t.toLowerCase();for(let a of e.pages){let e=n?a.text:a.text.toLowerCase(),o=0;for(;(o=e.indexOf(i,o))!==-1;){let e=Math.max(0,o-100),n=Math.min(a.text.length,o+t.length+100),i=a.text.substring(e,n);r.push({pageNumber:a.pageNumber,text:a.text.substring(o,o+t.length),context:i}),o+=t.length}}return r}function u(e){let t=e.fullText.split(/\s+/).filter(e=>e.length>0).length,n=e.fullText.length;return{totalPages:e.numPages,totalCharacters:n,totalWords:t,averageWordsPerPage:Math.round(t/e.numPages),averageCharactersPerPage:Math.round(n/e.numPages)}}export{s as n,n as r,c as t};
