@@ -58,7 +58,7 @@ async function preview(request, url, matched) {
 		"content-security-policy": [
 			"sandbox allow-scripts allow-forms",
 			"default-src 'none'",
-			`script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' data: blob: ${SCOPE.href}preview-client.js ${SCOPE.href}es-module-shims.js ${directory}`,
+			`script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' data: blob: ${SCOPE.href}preview-client.js ${SCOPE.href}preview-bridge.js ${SCOPE.href}es-module-shims.js ${directory}`,
 			`style-src 'unsafe-inline' blob: ${directory}`,
 			`img-src data: blob: ${directory}`,
 			`font-src data: blob: ${directory}`,

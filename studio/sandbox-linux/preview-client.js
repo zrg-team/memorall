@@ -9,6 +9,7 @@
  */
 (() => {
 	const config = new URL(document.currentScript.src).searchParams;
+	const bridgeUrl = new URL("preview-bridge.js", document.currentScript.src).href;
 	const port = Number(config.get("port"));
 	const directory = new URL(config.get("directory"));
 	const embedded = parent !== window;
@@ -681,6 +682,77 @@
 		if (document.readyState === "loading")
 			addEventListener("DOMContentLoaded", report, { once: true });
 		else report();
+
+		/* The agent reads and uses this page as it does any other: the
+		 * embedding window cannot reach an opaque document, so it asks, and a
+		 * bridge loaded on first use answers from the page's own DOM
+		 * (src/services/memon/linux-preview-bridge-entry.ts). Addresses come
+		 * back as the server's own (http://localhost:PORT/path). */
+		let bridge;
+		const loadBridge = () => {
+			bridge ??= new Promise((resolve, reject) => {
+				const script = document.createElement("script");
+				script.setAttribute(MARK, "");
+				script.onload = () => {
+					const loaded = window.__memorallPreviewBridge;
+					if (loaded) resolve(loaded);
+					else reject(new Error("The page bridge did not start."));
+				};
+				script.onerror = () => {
+					// Tried again after a while, not on every read meanwhile.
+					setTimeout(() => {
+						bridge = undefined;
+					}, 5_000);
+					reject(new Error("The page bridge could not load."));
+				};
+				setAttribute.call(script, "src", bridgeUrl);
+				(document.head ?? document.documentElement).append(script);
+			});
+			return bridge;
+		};
+		const serverAddress = (raw) => {
+			const target = typeof raw === "string" ? guestOf(raw) : null;
+			return target
+				? `http://localhost:${target.port}${target.path}${target.hash}`
+				: raw;
+		};
+		const toServer = (outline) =>
+			outline && typeof outline === "object" && Array.isArray(outline.blocks)
+				? {
+						...outline,
+						url: serverAddress(outline.url),
+						blocks: outline.blocks.map((block) =>
+							typeof block.href === "string"
+								? { ...block, href: serverAddress(block.href) }
+								: block,
+						),
+					}
+				: outline;
+		addEventListener("message", (event) => {
+			const data = event.data;
+			if (
+				event.source !== parent ||
+				data?.type !== "memorall-preview-request" ||
+				typeof data.id !== "string"
+			)
+				return;
+			const answer = (message) =>
+				parent.postMessage({ type: "memorall-preview-response", id: data.id, ...message }, "*");
+			loadBridge()
+				.then((loaded) => loaded.run(data.operation, data.payload))
+				.then(
+					(result) =>
+						answer({
+							result:
+								data.operation === "outline"
+									? toServer(result)
+									: data.operation === "act" && result
+										? { ...result, outline: toServer(result.outline) }
+										: result,
+						}),
+					(error) => answer({ error: String(error?.message ?? error) }),
+				);
+		});
 	}
 
 	/* Navigations to the server's own pages stay in the preview directory. */
