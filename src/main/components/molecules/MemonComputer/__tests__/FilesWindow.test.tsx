@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { copyPathsToClipboard } from "@/main/modules/files/utils/copy-paths";
 import type { MemonFilesState } from "@/services/memon/types";
@@ -6,11 +6,15 @@ import {
 	contextMenuActions,
 	type MemonMenuAction,
 } from "../context-menu-actions";
+import { downloadFromComputer } from "../download";
 import { FilesWindow } from "../windows/FilesWindow";
 
 vi.mock("../upload", () => ({
 	pickFiles: vi.fn(),
 	uploadToComputer: vi.fn(),
+}));
+vi.mock("../download", () => ({
+	downloadFromComputer: vi.fn(async () => undefined),
 }));
 vi.mock("@/main/modules/files/utils/save-download", () => ({
 	downloadFolderAsZip: vi.fn(),
@@ -83,6 +87,7 @@ describe("FilesWindow", () => {
 		fireEvent.contextMenu(row("docs/"));
 		expect(labels()).toEqual([
 			"memonComputer.files.open",
+			"memonComputer.files.downloadZip",
 			"memonComputer.files.cut",
 			"memonComputer.files.copy",
 			"memonComputer.files.copyPath",
@@ -133,6 +138,37 @@ describe("FilesWindow", () => {
 		expect(labels()).not.toContain("memonComputer.files.unzip");
 		run("memonComputer.files.copyPath");
 		expect(copyPathsToClipboard).toHaveBeenLastCalledWith(["/work/a.md"]);
+	});
+
+	it("downloads a file, a folder as a zip, or the whole selection", async () => {
+		const { row, labels, run } = setup();
+		// Each download is through before the next starts.
+		const runDownload = async (label: string) => {
+			await act(async () => {
+				run(label);
+			});
+		};
+		fireEvent.contextMenu(row("a.md"));
+		expect(labels()).toContain("memonComputer.files.download");
+		await runDownload("memonComputer.files.download");
+		expect(downloadFromComputer).toHaveBeenLastCalledWith([
+			{ path: "/work/a.md", type: "file" },
+		]);
+
+		fireEvent.contextMenu(row("docs/"));
+		await runDownload("memonComputer.files.downloadZip");
+		expect(downloadFromComputer).toHaveBeenLastCalledWith([
+			{ path: "/work/docs", type: "dir" },
+		]);
+
+		fireEvent.click(row("docs/"));
+		fireEvent.click(row("b.md"), { ctrlKey: true });
+		fireEvent.contextMenu(row("b.md"));
+		await runDownload("memonComputer.files.downloadMany");
+		expect(downloadFromComputer).toHaveBeenLastCalledWith([
+			{ path: "/work/docs", type: "dir" },
+			{ path: "/work/b.md", type: "file" },
+		]);
 	});
 
 	it("shows how far an unzip has got", () => {

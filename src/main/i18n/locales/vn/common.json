@@ -980,6 +980,9 @@
 		"files": {
 			"zip": "Tải ZIP",
 			"zipHint": "Tải thư mục đang chọn, hoặc thư mục này, dưới dạng .zip",
+			"download": "Tải xuống",
+			"downloadZip": "Tải xuống dạng ZIP",
+			"downloadMany": "Tải xuống {{count}} mục",
 			"selected_one": "Đã chọn {{count}}",
 			"selected_other": "Đã chọn {{count}}",
 			"cut": "Cắt",

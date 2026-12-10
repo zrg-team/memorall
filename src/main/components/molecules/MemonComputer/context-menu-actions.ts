@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import {
 	ClipboardPaste,
 	Copy,
+	Download,
 	FilePen,
 	FolderOpen,
 	Link,
@@ -57,10 +58,22 @@ export const modifierShortcut = (key: string): string =>
 /** The name a path ends in. */
 const nameOf = (path: string): string => path.split("/").pop() || path;
 
+/** Download, Download as ZIP (one folder) or Download 3 items. */
+export const downloadLabel = (
+	t: TFunction,
+	count: number,
+	folder: boolean,
+): string =>
+	count > 1
+		? t("memonComputer.files.downloadMany", { count })
+		: folder
+			? t("memonComputer.files.downloadZip")
+			: t("memonComputer.files.download");
+
 /**
  * Open, Edit (a file that opens as an app or a program, as text), Unzip (a
- * .zip), Cut, Copy, Copy path, Paste into (a folder, when something is cut
- * or copied) and Delete for files and folders. `paths` are
+ * .zip), Download, Cut, Copy, Copy path, Paste into (a folder, when something
+ * is cut or copied) and Delete for files and folders. `paths` are
  * what the edits act on: the whole selection when the item is part of it.
  */
 export const fileMenuActions = ({
@@ -74,6 +87,7 @@ export const fileMenuActions = ({
 	paste,
 	remove,
 	unzip,
+	download,
 }: {
 	t: TFunction;
 	paths: string[];
@@ -88,6 +102,8 @@ export const fileMenuActions = ({
 	remove: (paths: string[]) => void;
 	/** Set when the item is a .zip: unpacks it beside itself. */
 	unzip?: () => void;
+	/** Saves `paths` to the user's machine: files as they are, folders zipped. */
+	download?: () => void;
 }): MemonMenuAction[] => [
 	{
 		label: t("memonComputer.files.open"),
@@ -99,6 +115,15 @@ export const fileMenuActions = ({
 		: []),
 	...(unzip
 		? [{ label: t("memonComputer.files.unzip"), icon: PackageOpen, run: unzip }]
+		: []),
+	...(download
+		? [
+				{
+					label: downloadLabel(t, paths.length, Boolean(folder)),
+					icon: Download,
+					run: download,
+				},
+			]
 		: []),
 	{
 		label: t("memonComputer.files.cut"),

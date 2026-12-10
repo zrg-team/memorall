@@ -990,6 +990,9 @@
 		"files": {
 			"zip": "Download ZIP",
 			"zipHint": "Download the selected folder, or this folder, as a .zip",
+			"download": "Download",
+			"downloadZip": "Download as ZIP",
+			"downloadMany": "Download {{count}} items",
 			"selected_one": "{{count}} selected",
 			"selected_other": "{{count}} selected",
 			"cut": "Cut",

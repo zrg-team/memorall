@@ -64,6 +64,7 @@ import {
 	fileMenuActions,
 	pasteMenuAction,
 } from "./context-menu-actions";
+import { downloadFromComputer } from "./download";
 import { MemonConfigPanel } from "./MemonConfigPanel";
 import type { MemonDockLauncher } from "./dock-layout";
 import { MemonAgentCursor, MemonUserCursor } from "./MemonAgentCursor";
@@ -416,6 +417,12 @@ export const MemonComputerPanel = React.memo<{
 						? () =>
 								void send("files.unzip", { key: snapshotKey, path: entry.path })
 						: undefined,
+				download: () =>
+					void downloadFromComputer([
+						{ path: entry.path, type: entry.type },
+					]).catch((error) =>
+						logError(`[MEMON] Could not download ${entry.path}:`, error),
+					),
 			}),
 		[t, hasClipboard, openDesktopEntry, send, snapshotKey, confirmDelete],
 	);
