@@ -1,1 +1,0 @@
-import{t as e}from"./web-3fIzIXpP.js";import{t}from"./desktop-sandbox-controller-BeN7zG9e.js";var n=(n,r={})=>{!e.sandboxRuntime||!n?.steps.some(e=>e.name===`nodejs-sandbox-feature`&&e.enabled===!0)||t(e.sandboxRuntime).start(r)};export{n as t};
