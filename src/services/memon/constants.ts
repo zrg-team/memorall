@@ -93,6 +93,22 @@ export const MEMON_BUILTIN_APPS = [
 	"fx",
 	"video",
 ] as const;
+/**
+ * What a computer readies as it powers on, in the order its screen lists
+ * them: the agent's home, its tasks and command history, the Linux apps
+ * installed there, the desktop's files, the Office apps this build has, and
+ * the Terminal (in a browser, the Linux sandbox booting).
+ */
+export const MEMON_STARTUP_STEPS = [
+	"home",
+	"tasks",
+	"history",
+	"linuxApps",
+	"desktop",
+	"officeApps",
+	"terminal",
+] as const;
+export type MemonStartupStep = (typeof MEMON_STARTUP_STEPS)[number];
 export type MemonLinuxApp = LinuxApp;
 export const isMemonLinuxApp = isLinuxApp;
 export const MEMON_LINUX_APPS = Object.fromEntries(

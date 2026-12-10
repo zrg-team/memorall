@@ -361,6 +361,49 @@ describe("MemonMachine", () => {
 		vi.useRealTimers();
 	});
 
+	it("lists what it is still loading until its desktop is ready", async () => {
+		const { machine, ports } = createMachine();
+		let ready: () => void = () => undefined;
+		ports.terminal.availability = () =>
+			new Promise((resolve) => {
+				ready = () => resolve({ available: true });
+			});
+		const stateOf = (step: string) =>
+			machine.snapshot().starting?.steps.find(({ id }) => id === step)?.state;
+
+		const booting = machine.boot();
+		expect(machine.snapshot().starting?.steps.map(({ id }) => id)).toEqual([
+			"home",
+			"tasks",
+			"history",
+			"linuxApps",
+			"desktop",
+			"officeApps",
+			"terminal",
+		]);
+		expect(stateOf("terminal")).toBe("running");
+		expect(stateOf("home")).toBe("running");
+		expect(stateOf("desktop")).toBe("waiting");
+
+		// The desktop does not wait for the Terminal (the Linux sandbox).
+		await vi.waitFor(() => expect(stateOf("desktop")).toBe("done"));
+		expect(stateOf("terminal")).toBe("running");
+		expect(machine.snapshot().desktop.map((entry) => entry.name)).toEqual(
+			expect.arrayContaining(["Bot.md", "Memory.md"]),
+		);
+
+		ready();
+		await booting;
+		expect(machine.snapshot()).not.toHaveProperty("starting");
+	});
+
+	it("keeps no startup steps when the desktop is prepared again", async () => {
+		const { machine } = createMachine();
+		await machine.boot();
+		await machine.prepareDesktop();
+		expect(machine.snapshot()).not.toHaveProperty("starting");
+	});
+
 	it("installs Linux apps from the store and remembers their shortcuts", async () => {
 		const { machine: regularMachine, ports } = createMachine();
 		expect(regularMachine.snapshot().builtInApps).not.toContain("appStore");

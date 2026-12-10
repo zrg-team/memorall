@@ -49,6 +49,7 @@ import {
 	type MemonLinuxApp,
 	isMemonLinuxApp,
 	MEMON_GUEST_HOME,
+	MEMON_STARTUP_STEPS,
 	MEMON_STUDIO_EXTENSION,
 	MEMON_TASKS_EXTENSION,
 	MEMON_TERMINAL_EXTENSION,
@@ -57,6 +58,7 @@ import {
 	MEMON_VISUALS_DIR,
 	type MemonAppId,
 	type MemonBuiltinApp,
+	type MemonStartupStep,
 	type MemonStudioToolId,
 	type MemonWindowApp,
 	memonDisplayPath,
@@ -149,6 +151,7 @@ import type {
 	MemonSchedule,
 	MemonScheduleStatus,
 	MemonSkillItem,
+	MemonStartupState,
 	MemonStatus,
 	MemonStudioAppFile,
 	MemonStudioRun,
@@ -639,6 +642,11 @@ export class MemonMachine {
 	/** Linux terminal apps (Bun, psql, htop…): run while their windows are open. */
 	readonly linuxTerminals: MemonLinuxTerminals | null;
 	private disposed = false;
+	/** Between power-on and a ready desktop: each step's state (see `boot`). */
+	private startup: Map<
+		MemonStartupStep,
+		MemonStartupState["steps"][number]["state"]
+	> | null = null;
 	private cursor: MemonCursorState | null = null;
 	private userChanges: string[] = [];
 	/**
@@ -793,6 +801,57 @@ export class MemonMachine {
 	}
 
 	// ── Lifecycle ───────────────────────────────────────────────────────────
+
+	/**
+	 * Readies a new computer: the desktop's files, the apps it has, and
+	 * whether its Terminal runs. Its snapshot lists these steps as `starting`
+	 * until all are through, so a screen drawn meanwhile shows what is still
+	 * loading, not a computer with fewer files and apps.
+	 *
+	 * The Terminal's check boots the browser's Linux sandbox, the slowest
+	 * step: the desktop does not wait for it.
+	 */
+	async boot(): Promise<void> {
+		this.startup = new Map(
+			MEMON_STARTUP_STEPS.map((step) => [step, "waiting" as const]),
+		);
+		this.changed();
+		try {
+			const results = await Promise.allSettled([
+				this.startupStep("terminal", () => this.terminal.refreshAvailability()),
+				this.prepareDesktop(),
+				this.startupStep("officeApps", () => this.hosted.availableApps()),
+			]);
+			const failed = results.find(
+				(result): result is PromiseRejectedResult =>
+					result.status === "rejected",
+			);
+			if (failed) throw failed.reason;
+		} finally {
+			this.startup = null;
+			this.changed();
+		}
+	}
+
+	/** One step of `boot`, shown running, then done; just `work` otherwise. */
+	private async startupStep<T>(
+		step: MemonStartupStep,
+		work: () => Promise<T>,
+	): Promise<T> {
+		const startup = this.startup;
+		if (!startup) return work();
+		startup.set(step, "running");
+		this.changed();
+		try {
+			return await work();
+		} finally {
+			// A boot that ended meanwhile has nothing left to show.
+			if (this.startup === startup) {
+				startup.set(step, "done");
+				this.changed();
+			}
+		}
+	}
 
 	configure(config: MemonFeatureConfig): void {
 		this.config = config;
@@ -1956,15 +2015,17 @@ export class MemonMachine {
 	 */
 	async prepareDesktop(): Promise<void> {
 		const home = this.homeDir;
-		await migrateMemonHomeFiles(this.ports.files, home);
-		await loadMemonDesktopFiles(this.ports.files, home);
+		await this.startupStep("home", async () => {
+			await migrateMemonHomeFiles(this.ports.files, home);
+			await loadMemonDesktopFiles(this.ports.files, home);
+		});
 		if (home !== this.homeDir) return;
 		await Promise.all([
-			this.loadTasks(),
-			this.loadHistory(),
-			this.loadInstalledLinuxApps(),
+			this.startupStep("tasks", () => this.loadTasks()),
+			this.startupStep("history", () => this.loadHistory()),
+			this.startupStep("linuxApps", () => this.loadInstalledLinuxApps()),
 		]);
-		await this.refreshDesktop();
+		await this.startupStep("desktop", () => this.refreshDesktop());
 		this.unsubscribeDesktop ??= this.ports.files.subscribe(() => {
 			if (this.desktopRefreshTimer) clearTimeout(this.desktopRefreshTimer);
 			this.desktopRefreshTimer = setTimeout(() => {
@@ -3714,6 +3775,13 @@ export class MemonMachine {
 			agentId: this.agentId,
 			driver: this.driver,
 			status: this.status,
+			...(this.startup
+				? {
+						starting: {
+							steps: [...this.startup].map(([id, state]) => ({ id, state })),
+						},
+					}
+				: {}),
 			apps: this.apps(),
 			builtInApps: this.builtInApps(),
 			installedLinuxApps: [...this.installedLinuxApps],

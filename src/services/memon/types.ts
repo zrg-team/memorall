@@ -5,6 +5,7 @@ import type {
 	MemonAppId,
 	MemonBuiltinApp,
 	MemonLinuxApp,
+	MemonStartupStep,
 	MemonStudioToolId,
 	MemonWindowApp,
 } from "./constants";
@@ -450,6 +451,14 @@ export interface MemonCursorState {
 	at: number;
 }
 
+export interface MemonStartupState {
+	/** Every step, in a fixed order, with how far it is. */
+	steps: Array<{
+		id: MemonStartupStep;
+		state: "waiting" | "running" | "done";
+	}>;
+}
+
 export interface MemonMachineSnapshot {
 	key: string;
 	revision: number;
@@ -457,6 +466,11 @@ export interface MemonMachineSnapshot {
 	agentId?: string | null;
 	driver: MemonDriver;
 	status: MemonStatus;
+	/**
+	 * Just powered on: what it is still loading. Its desktop's files and apps
+	 * show up as their steps finish.
+	 */
+	starting?: MemonStartupState;
 	apps: MemonAppAvailability[];
 	/** The built-in apps this computer has (pi code can be turned off). */
 	builtInApps?: MemonBuiltinApp[];

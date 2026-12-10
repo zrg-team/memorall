@@ -1,6 +1,7 @@
 import {
 	ClipboardPaste,
 	Copy,
+	Download,
 	FileArchive,
 	FileText,
 	Folder,
@@ -22,9 +23,11 @@ import { listFileRefs } from "@/services/memon/screen-serializer";
 import type { MemonFilesState } from "@/services/memon/types";
 import {
 	addContextMenuActions,
+	downloadLabel,
 	fileMenuActions,
 	pasteMenuAction,
 } from "../context-menu-actions";
+import { downloadFromComputer } from "../download";
 import type { MemonSend } from "../types";
 import { pickFiles, uploadToComputer } from "../upload";
 import { useDeleteConfirm } from "../use-delete-confirm";
@@ -78,6 +81,7 @@ const FilesWindowView: React.FC<{
 		void send("files.ref", { key: machineKey, ref });
 	const [uploading, setUploading] = React.useState(false);
 	const [zipping, setZipping] = React.useState(false);
+	const [downloading, setDownloading] = React.useState(false);
 	const [unzipping, setUnzipping] = React.useState(false);
 	const [dragging, setDragging] = React.useState(false);
 	const [selected, setSelected] = React.useState<string[]>([]);
@@ -114,6 +118,24 @@ const FilesWindowView: React.FC<{
 			logError("[MEMON] Zip failed:", error);
 		} finally {
 			setZipping(false);
+		}
+	};
+
+	/** Entries of this folder, to the user's machine: folders as .zip files. */
+	const download = async (paths: string[]) => {
+		if (downloading || !paths.length) return;
+		const types = new Map(
+			files.entries.map((entry) => [entry.path, entry.type]),
+		);
+		setDownloading(true);
+		try {
+			await downloadFromComputer(
+				paths.map((path) => ({ path, type: types.get(path) ?? "file" })),
+			);
+		} catch (error) {
+			logError("[MEMON] Download failed:", error);
+		} finally {
+			setDownloading(false);
 		}
 	};
 
@@ -289,7 +311,7 @@ const FilesWindowView: React.FC<{
 							title={t("memonComputer.files.more")}
 							className={cn(TOOL_BUTTON, "relative")}
 						>
-							{zipping || unzipping ? (
+							{zipping || unzipping || downloading ? (
 								<Loader2 size={13} className="animate-spin" />
 							) : (
 								<Menu size={13} />
@@ -325,6 +347,20 @@ const FilesWindowView: React.FC<{
 									{t("memonComputer.files.copyPath", {
 										count: selected.length,
 									})}
+								</DropdownMenuItem>
+								<DropdownMenuItem
+									disabled={downloading}
+									onSelect={() => void download(selected)}
+								>
+									<Download size={13} />
+									{downloadLabel(
+										t,
+										selected.length,
+										files.entries.some(
+											(entry) =>
+												entry.path === selected[0] && entry.type === "dir",
+										),
+									)}
 								</DropdownMenuItem>
 								<DropdownMenuItem onSelect={() => confirmDelete(selected)}>
 									<Trash2 size={13} />
@@ -506,6 +542,7 @@ const FilesWindowView: React.FC<{
 											!isDir && isZipFileName(name)
 												? () => void unzip(path)
 												: undefined,
+										download: () => void download(paths),
 									}),
 								);
 							}}
