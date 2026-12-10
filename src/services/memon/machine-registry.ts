@@ -114,9 +114,8 @@ export const getMemonMachine = async (
 		schedulePublish(machine);
 		scheduleIdleDispose(machine);
 	});
-	await machine.terminal.refreshAvailability();
 	await machine
-		.prepareDesktop()
+		.boot()
 		.catch((error) => logWarn("[MEMON] Could not prepare the desktop:", error));
 	scheduleIdleDispose(machine);
 	schedulePublish(machine);

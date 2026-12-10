@@ -71,6 +71,7 @@ import { MemonCaptureOverlay } from "./MemonCaptureOverlay";
 import { MemonDesktopIcons } from "./MemonDesktopIcons";
 import { MemonDock } from "./MemonDock";
 import { MemonWindowErrorBoundary } from "./MemonWindowErrorBoundary";
+import { MemonStartupProgress } from "./MemonStartupProgress";
 import { MemonLogo, MemonWindowFrame } from "./MemonWindowFrame";
 import { useDeleteConfirm } from "./use-delete-confirm";
 import { useMemonExportDownloads } from "./use-export-downloads";
@@ -127,10 +128,12 @@ const STATUS_TONES: Record<
 	},
 };
 
-const StatusPill: React.FC<{ tone: StatusTone; label: string }> = ({
-	tone,
-	label,
-}) => {
+const StatusPill: React.FC<{
+	tone: StatusTone;
+	label: string;
+	/** A spinner in place of the dot: the computer is still starting. */
+	busy?: boolean;
+}> = ({ tone, label, busy }) => {
 	const style = STATUS_TONES[tone];
 	return (
 		<span
@@ -140,17 +143,23 @@ const StatusPill: React.FC<{ tone: StatusTone; label: string }> = ({
 				style.pill,
 			)}
 		>
-			<span className="relative flex h-2.5 w-2.5">
-				{style.ping ? (
+			{busy ? (
+				<Loader2 size={12} className="shrink-0 animate-spin" />
+			) : (
+				<span className="relative flex h-2.5 w-2.5">
+					{style.ping ? (
+						<span
+							className={cn(
+								"absolute inset-0 animate-ping rounded-full opacity-60 motion-reduce:animate-none",
+								style.dot,
+							)}
+						/>
+					) : null}
 					<span
-						className={cn(
-							"absolute inset-0 animate-ping rounded-full opacity-60 motion-reduce:animate-none",
-							style.dot,
-						)}
+						className={cn("relative h-2.5 w-2.5 rounded-full", style.dot)}
 					/>
-				) : null}
-				<span className={cn("relative h-2.5 w-2.5 rounded-full", style.dot)} />
-			</span>
+				</span>
+			)}
 			{label}
 		</span>
 	);
@@ -436,6 +445,10 @@ export const MemonComputerPanel = React.memo<{
 	const userDriving = snapshot.driver === "user";
 	const agentActive =
 		snapshot.status === "working" || snapshot.status === "paused";
+	const tone = statusTone(snapshot.status, userDriving);
+	// Just powered on: files and apps are still arriving. Said where an
+	// emptier desktop would otherwise pass for the whole one.
+	const starting = snapshot.starting;
 	const focused = snapshot.windows.find(
 		(window) => window.id === snapshot.focusedWindowId && !window.minimized,
 	);
@@ -669,8 +682,13 @@ export const MemonComputerPanel = React.memo<{
 						{t("memonComputer.title")}
 					</span>
 					<StatusPill
-						tone={statusTone(snapshot.status, userDriving)}
-						label={t(`memonComputer.status.${snapshot.status}`)}
+						tone={tone}
+						busy={Boolean(starting) && tone === "idle"}
+						label={
+							starting && tone === "idle"
+								? t("memonComputer.starting")
+								: t(`memonComputer.status.${snapshot.status}`)
+						}
 					/>
 				</div>
 				<div className="ml-auto flex flex-wrap items-center gap-2">
@@ -929,6 +947,7 @@ export const MemonComputerPanel = React.memo<{
 									menuActions={desktopEntryMenu}
 									onDelete={deleteDesktopEntry}
 								/>
+								{starting ? <MemonStartupProgress startup={starting} /> : null}
 								{visibleWindows.map((window) => (
 									<MemonWindowFrame
 										key={window.id}

@@ -530,6 +530,20 @@
 		"resume": "Tiếp tục",
 		"empty": "Chưa có máy tính. Máy tính sẽ khởi động khi một agent bật MemonOS Bot dùng công cụ máy tính đầu tiên.",
 		"emptyDesktop": "Chưa mở cửa sổ nào",
+		"starting": "Đang khởi động",
+		"startup": {
+			"title": "Đang khởi động",
+			"count": "{{done}}/{{total}}",
+			"steps": {
+				"home": "Chuẩn bị thư mục của agent",
+				"tasks": "Đọc danh sách công việc",
+				"history": "Đọc lịch sử lệnh",
+				"linuxApps": "Tìm ứng dụng Linux đã cài",
+				"desktop": "Liệt kê tệp trên màn hình",
+				"officeApps": "Tìm ứng dụng Office",
+				"terminal": "Khởi động Linux cho Terminal"
+			}
+		},
 		"userDriving": "Bạn đang điều khiển. MemonOS Bot sẽ chờ đến khi bạn tiếp tục tự động hóa.",
 		"minimize": "Thu nhỏ",
 		"maximize": "Phóng to",

@@ -540,6 +540,20 @@
 		"resume": "Resume",
 		"empty": "No computer yet. It starts when an agent with MemonOS Bot uses its first computer tool.",
 		"emptyDesktop": "No windows open",
+		"starting": "Starting",
+		"startup": {
+			"title": "Starting up",
+			"count": "{{done}} of {{total}}",
+			"steps": {
+				"home": "Preparing the agent's home",
+				"tasks": "Reading tasks",
+				"history": "Reading command history",
+				"linuxApps": "Finding installed Linux apps",
+				"desktop": "Listing desktop files",
+				"officeApps": "Finding Office apps",
+				"terminal": "Starting Linux for the Terminal"
+			}
+		},
 		"userDriving": "You're driving. MemonOS Bot waits until you resume automation.",
 		"minimize": "Minimize",
 		"maximize": "Maximize",
